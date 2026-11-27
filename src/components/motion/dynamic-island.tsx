@@ -21,20 +21,16 @@ type IslandContextValue = {
 
 const IslandContext = createContext<IslandContextValue | null>(null);
 
-// Shell physics in Apple's duration/bounce form one long perceptual glide with barely-there bounce, identical in
-// both directions. The shell animates real width/height (not transforms), so
-// slots are never scale-distorted.
 const SHELL_SPRING = {
   type: "spring",
-  duration: 0.8,
-  bounce: 0.2,
+  duration: 0.42,
+  bounce: 0.06,
 } as const;
 
-// Content gets a touch more life than the shell.
 const CONTENT_SPRING = {
   type: "spring",
-  duration: 0.8,
-  bounce: 0.35,
+  duration: 0.36,
+  bounce: 0,
 } as const;
 
 // Constant radius — never animated. The browser clamps it to half the shell
@@ -70,11 +66,25 @@ function useContentSize() {
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
+    let rafId: number | null = null;
     const observer = new ResizeObserver(() => {
-      setSize({ width: el.offsetWidth, height: el.offsetHeight });
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        const w = el.offsetWidth;
+        const h = el.offsetHeight;
+        setSize((prev) => {
+          if (prev && Math.abs(prev.width - w) < 2 && Math.abs(prev.height - h) < 2) {
+            return prev;
+          }
+          return { width: w, height: h };
+        });
+      });
     });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, []);
 
   return [ref, size] as const;
@@ -94,25 +104,17 @@ function Slot({
     <motion.div
       key={keyId}
       initial={
-        reduce
-          ? { opacity: 0, filter: "blur(0px)" }
-          : { opacity: 0, scale: 0.9, y: -8, filter: "blur(5px)" }
+        reduce ? { opacity: 0 } : { opacity: 0, y: -4 }
       }
       animate={
-        reduce
-          ? { opacity: 1, filter: "blur(0px)" }
-          : { opacity: 1, scale: 1, y: 0, filter: "blur(0px)" }
+        reduce ? { opacity: 1 } : { opacity: 1, y: 0 }
       }
-      // Exit gets sucked up into the pill — fast, blur-free, before the
-      // shrinking shell can clip it.
       exit={
         reduce
-          ? { opacity: 0, filter: "blur(0px)", transition: { duration: 0.1 } }
+          ? { opacity: 0, transition: { duration: 0.08 } }
           : {
               opacity: 0,
-              scale: 0.9,
-              y: -6,
-              filter: "blur(0px)",
+              y: -4,
               transition: { duration: 0.08, ease: EASE_OUT },
             }
       }

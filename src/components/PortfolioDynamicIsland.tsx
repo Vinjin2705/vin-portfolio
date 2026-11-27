@@ -583,14 +583,14 @@ export function PortfolioDynamicIsland({
                 const pct = dur > 0 ? Math.min(100, Math.max(0, (pos / dur) * 100)) : 0;
                 return (
                   <div className="flex items-center gap-2.5 text-[11px] font-medium tabular-nums text-white/45">
-                    <span>{fmt(pos)}</span>
+                    <span className="w-8 text-left">{fmt(pos)}</span>
                     <div className="h-[5px] flex-1 overflow-hidden rounded-full bg-white/20">
                       <div
                         className="h-full rounded-full bg-white/75 transition-[width] duration-300"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <span>{dur > 0 ? `-${fmt(rem)}` : "-0:00"}</span>
+                    <span className="w-9 text-right">{dur > 0 ? `-${fmt(rem)}` : "-0:00"}</span>
                   </div>
                 );
               })()}
