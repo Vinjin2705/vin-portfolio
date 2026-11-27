@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { PhotoBoothWindow } from "@/components/PhotoBoothWindow";
 import { PortfolioDynamicIsland } from "@/components/PortfolioDynamicIsland";
+import { SafariWindow } from "@/components/SafariWindow";
 import {
   SpotifyWindow,
   type SpotifyEmbedController,
@@ -38,8 +39,17 @@ interface ProjectItem {
 
 const PROJECTS: ProjectItem[] = [
   {
+    id: "umak-csfd",
+    idx: "01 / WEB PLATFORM",
+    title: "UMAK CSFD",
+    desc: "Live production web application for UMAK CSFD — click Live Demo to browse it directly inside Safari.",
+    tag: "React · Vercel · 2026",
+    demoSummary: "Hosted at umak-csfd.vercel.app — opens live inside your built-in Safari browser.",
+    demoUrl: "https://umak-csfd.vercel.app/",
+  },
+  {
     id: "kinetic-ds",
-    idx: "01 / DESIGN SYSTEM",
+    idx: "02 / DESIGN SYSTEM",
     title: "Kinetic Design System",
     desc: "Spring-based motion vocabulary, accessible primitives, and live interactive documentation for a next-gen creative suite.",
     tag: "TypeScript · Motion · 2026",
@@ -110,9 +120,12 @@ export default function App() {
   const [settingsMinimized, setSettingsMinimized] = useState(false);
   const [spotifyOpen, setSpotifyOpen] = useState(false);
   const [spotifyMinimized, setSpotifyMinimized] = useState(false);
+  const [safariOpen, setSafariOpen] = useState(false);
+  const [safariMinimized, setSafariMinimized] = useState(false);
+  const [safariUrl, setSafariUrl] = useState("https://umak-csfd.vercel.app/");
   const spotifyControllerRef = useRef<SpotifyEmbedController | null>(null);
   const [focusedWindow, setFocusedWindow] = useState<
-    "main" | "photobooth" | "settings" | "spotify"
+    "main" | "photobooth" | "settings" | "spotify" | "safari"
   >("main");
   const [wallpapers, setWallpapers] = useState<WallpaperOption[]>(BUILTIN_WALLPAPERS);
   const [activeWallpaperId, setActiveWallpaperId] = useState<string>(BUILTIN_WALLPAPERS[0].id);
@@ -223,6 +236,17 @@ export default function App() {
     };
   }, []);
 
+  const openProjectDemo = (proj: ProjectItem) => {
+    if (/^https?:\/\//i.test(proj.demoUrl)) {
+      setSafariUrl(proj.demoUrl);
+      setSafariOpen(true);
+      setSafariMinimized(false);
+      setFocusedWindow("safari");
+      return;
+    }
+    setDemoProject(proj);
+  };
+
   // Scroll-driven Dynamic Island: morph to active project card while scrolling, idle dot at top
   useEffect(() => {
     if (phase !== "desktop") return;
@@ -249,7 +273,7 @@ export default function App() {
             trigger("project", {
               projectName: proj.title,
               demoUrl: proj.demoUrl,
-              onDemo: () => setDemoProject(proj),
+              onDemo: () => openProjectDemo(proj),
             });
           }
         }
@@ -558,6 +582,20 @@ export default function App() {
               className="flex w-full cursor-pointer items-center justify-between rounded-[11px] px-3 py-1.5 text-left text-[13px] font-medium text-white/95 transition hover:bg-white/16"
             >
               <span>Photo Booth&hellip;</span>
+              <ChevronRight className="h-3.5 w-3.5 text-white/50" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setCapyMenuOpen(false);
+                setSafariOpen(true);
+                setSafariMinimized(false);
+                setFocusedWindow("safari");
+              }}
+              className="flex w-full cursor-pointer items-center justify-between rounded-[11px] px-3 py-1.5 text-left text-[13px] font-medium text-white/95 transition hover:bg-white/16"
+            >
+              <span>Safari (Projects)&hellip;</span>
               <ChevronRight className="h-3.5 w-3.5 text-white/50" aria-hidden="true" />
             </button>
             <button
@@ -975,7 +1013,7 @@ export default function App() {
                             </span>
                             <button
                               type="button"
-                              onClick={() => setDemoProject(proj)}
+                              onClick={() => openProjectDemo(proj)}
                               className="liquid-glass--pill inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 active:scale-95"
                             >
                               <span>Live Demo</span>
@@ -1023,7 +1061,7 @@ export default function App() {
                             </span>
                             <button
                               type="button"
-                              onClick={() => setDemoProject(proj)}
+                              onClick={() => openProjectDemo(proj)}
                               className="liquid-glass--pill inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 active:scale-95"
                             >
                               <span>Live Demo</span>
@@ -1335,6 +1373,50 @@ export default function App() {
               ) : null}
             </button>
 
+            <button
+              type="button"
+              id="dock-safari-btn"
+              aria-label="Safari"
+              title="Safari (Projects)"
+              onClick={() => {
+                setCapyMenuOpen(false);
+                setCcOpen(false);
+                if (!safariOpen) {
+                  setSafariOpen(true);
+                  setSafariMinimized(false);
+                  setFocusedWindow("safari");
+                } else if (safariMinimized) {
+                  setSafariMinimized(false);
+                  setFocusedWindow("safari");
+                } else if (focusedWindow !== "safari") {
+                  setFocusedWindow("safari");
+                } else {
+                  setSafariMinimized(true);
+                }
+              }}
+              className="relative grid h-10 w-10 cursor-pointer place-items-center transition duration-200 hover:-translate-y-1.5 hover:scale-110 active:scale-95 md:h-11 md:w-11"
+            >
+              <svg
+                viewBox="0 0 64 64"
+                aria-hidden="true"
+                className="h-[88%] w-[88%] drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)]"
+              >
+                <defs>
+                  <linearGradient id="safari-dock-bg" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#38bdf8" />
+                    <stop offset="100%" stopColor="#0284c7" />
+                  </linearGradient>
+                </defs>
+                <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#safari-dock-bg)" />
+                <circle cx="32" cy="32" r="22" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2.4" />
+                <polygon points="32,14 36,32 32,30 28,32" fill="#ef4444" transform="rotate(42 32 32)" />
+                <polygon points="32,50 36,32 32,34 28,32" fill="#ffffff" transform="rotate(42 32 32)" />
+              </svg>
+              {safariOpen ? (
+                <span className="absolute -bottom-[7px] h-1 w-1 rounded-full bg-white/95" />
+              ) : null}
+            </button>
+
             <div className="mx-0.5 h-7 w-px bg-white/20" aria-hidden="true" />
 
             <button
@@ -1385,6 +1467,20 @@ export default function App() {
             </button>
           </nav>
         </div>
+
+        {/* Safari Browser Window with Project Shortcuts */}
+        <SafariWindow
+          open={safariOpen}
+          minimized={safariMinimized}
+          focused={focusedWindow === "safari"}
+          initialUrl={safariUrl}
+          onFocus={() => setFocusedWindow("safari")}
+          onMinimize={() => setSafariMinimized(true)}
+          onClose={() => {
+            setSafariOpen(false);
+            setSafariMinimized(false);
+          }}
+        />
 
         {/* MacBook Photo Booth Camera Window (Pics Only) */}
         <PhotoBoothWindow
