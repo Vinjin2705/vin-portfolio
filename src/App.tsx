@@ -1421,11 +1421,14 @@ export default function App() {
               positionMs: info.positionMs,
               durationMs: info.durationMs,
               isPlaying: info.isPlaying,
-              onTogglePlay: () => spotifyControllerRef.current?.togglePlay(),
-              onSeekBy: (deltaSec: number) => {
-                const targetSec = Math.max(0, Math.floor(info.positionMs / 1000) + deltaSec);
-                spotifyControllerRef.current?.seek?.(targetSec);
-              },
+              onTogglePlay:
+                info.onTogglePlay ?? (() => spotifyControllerRef.current?.togglePlay()),
+              onSeekBy:
+                info.onSeekBy ??
+                ((deltaSec: number) => {
+                  const targetSec = Math.max(0, Math.floor(info.positionMs / 1000) + deltaSec);
+                  spotifyControllerRef.current?.seek?.(targetSec);
+                }),
               onOpenMedia: () => {
                 setSpotifyOpen(true);
                 setSpotifyMinimized(false);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Disc3, Link2, Music2, Pause, Play, Radio } from "lucide-react";
+import { ArrowLeft, Disc3, Loader2, Music2, Pause, Play, Radio, Search } from "lucide-react";
 
 export interface SpotifyPlaybackInfo {
   isPlaying: boolean;
@@ -9,6 +9,17 @@ export interface SpotifyPlaybackInfo {
   uri: string;
   positionMs: number;
   durationMs: number;
+  onTogglePlay?: () => void;
+  onSeekBy?: (deltaSec: number) => void;
+}
+
+interface SearchTrackResult {
+  trackId: number;
+  trackName: string;
+  artistName: string;
+  collectionName: string;
+  previewUrl: string;
+  artworkUrl: string;
 }
 
 interface SpotifyOEmbedMeta {
@@ -179,6 +190,13 @@ export function SpotifyWindow({
   const [isPlaying, setIsPlaying] = useState(false);
   const [positionMs, setPositionMs] = useState(0);
   const [durationMs, setDurationMs] = useState(0);
+  const [viewMode, setViewMode] = useState<"embed" | "search">("embed");
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<SearchTrackResult[]>([]);
+  const [activeSearchTrack, setActiveSearchTrack] = useState<SearchTrackResult | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const activeSearchTrackRef = useRef<SearchTrackResult | null>(null);
+  activeSearchTrackRef.current = activeSearchTrack;
 
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -269,6 +287,11 @@ export function SpotifyWindow({
                 uri,
                 positionMs: pos,
                 durationMs: dur,
+                onTogglePlay: () => controllerRef.current?.togglePlay(),
+                onSeekBy: (deltaSec: number) => {
+                  const targetSec = Math.max(0, Math.floor(pos / 1000) + deltaSec);
+                  controllerRef.current?.seek?.(targetSec);
+                },
               });
             };
 
@@ -306,48 +329,154 @@ export function SpotifyWindow({
     };
   }, [open, controllerRef]);
 
-  // Clean up controller when closed (not when minimized, so playback continues!)
+  // Clean up controller & preview audio when closed (not when minimized, so playback continues!)
   useEffect(() => {
-    if (!open && controllerRef.current) {
-      controllerRef.current.destroy?.();
-      controllerRef.current = null;
+    if (!open) {
+      if (controllerRef.current) {
+        controllerRef.current.destroy?.();
+        controllerRef.current = null;
+      }
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = "";
+      }
       setEmbedReady(false);
       setIsPlaying(false);
       setPositionMs(0);
       setDurationMs(0);
+      setActiveSearchTrack(null);
     }
   }, [open, controllerRef]);
 
+  const emitSearchPlayback = (track: SearchTrackResult, playing: boolean, posMs: number, durMs: number) => {
+    onPlaybackChangeRef.current({
+      isPlaying: playing,
+      title: track.trackName,
+      subtitle: track.artistName,
+      artworkUrl: track.artworkUrl,
+      uri: `itunes:track:${track.trackId}`,
+      positionMs: posMs,
+      durationMs: durMs,
+      onTogglePlay: () => {
+        const audio = audioRef.current;
+        if (!audio) return;
+        if (audio.paused) {
+          void audio.play().catch(() => {});
+        } else {
+          audio.pause();
+        }
+      },
+      onSeekBy: (deltaSec: number) => {
+        const audio = audioRef.current;
+        if (!audio) return;
+        const dur = Number.isFinite(audio.duration) ? audio.duration : 30;
+        audio.currentTime = Math.min(dur, Math.max(0, audio.currentTime + deltaSec));
+      },
+    });
+  };
+
+  const playSearchTrack = (track: SearchTrackResult) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (activeSearchTrack?.trackId === track.trackId && audio.src) {
+      if (audio.paused) {
+        controllerRef.current?.pause();
+        void audio.play().catch(() => {});
+      } else {
+        audio.pause();
+      }
+      return;
+    }
+
+    controllerRef.current?.pause();
+    setActiveSearchTrack(track);
+    audio.src = track.previewUrl;
+    audio.currentTime = 0;
+    void audio.play().catch(() => {});
+  };
+
   const handleSelectPreset = (preset: SpotifyPreset) => {
+    if (audioRef.current && !audioRef.current.paused) {
+      audioRef.current.pause();
+    }
+    setActiveSearchTrack(null);
+    setViewMode("embed");
     setSelectedPreset(preset);
     setInputError(null);
     controllerRef.current?.loadUri(preset.uri);
   };
 
-  const handleLoadCustom = (e: React.FormEvent) => {
+  const handleLoadCustom = async (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = parseSpotifyInput(customInput);
-    if (!parsed) {
-      setInputError("Paste a valid Spotify track, album, or playlist link/URI.");
+    const trimmed = customInput.trim();
+    if (!trimmed) return;
+
+    const parsed = parseSpotifyInput(trimmed);
+    if (parsed) {
+      if (audioRef.current && !audioRef.current.paused) {
+        audioRef.current.pause();
+      }
+      setActiveSearchTrack(null);
+      setViewMode("embed");
+      setInputError(null);
+      const kind = parsed.split(":")[1] ?? "track";
+      const nextPreset: SpotifyPreset = {
+        id: parsed,
+        title: `Custom Spotify ${kind.charAt(0).toUpperCase() + kind.slice(1)}`,
+        subtitle: "Spotify Embed · Loaded from link",
+        uri: parsed,
+      };
+      setSelectedPreset(nextPreset);
+      controllerRef.current?.loadUri(parsed);
+      setCustomInput("");
+      void fetchSpotifyOEmbed(parsed).then((meta) => {
+        if (!meta) return;
+        setSelectedPreset((prev) =>
+          prev.id === parsed ? { ...prev, title: meta.title, subtitle: "Spotify" } : prev,
+        );
+      });
       return;
     }
+
+    // Otherwise run zero-key music search via iTunes Search API
+    setSearching(true);
     setInputError(null);
-    const kind = parsed.split(":")[1] ?? "track";
-    const nextPreset: SpotifyPreset = {
-      id: parsed,
-      title: `Custom Spotify ${kind.charAt(0).toUpperCase() + kind.slice(1)}`,
-      subtitle: "Spotify Embed · Loaded from link",
-      uri: parsed,
-    };
-    setSelectedPreset(nextPreset);
-    controllerRef.current?.loadUri(parsed);
-    setCustomInput("");
-    void fetchSpotifyOEmbed(parsed).then((meta) => {
-      if (!meta) return;
-      setSelectedPreset((prev) =>
-        prev.id === parsed ? { ...prev, title: meta.title, subtitle: "Spotify" } : prev,
+    setViewMode("search");
+    try {
+      const res = await fetch(
+        `https://itunes.apple.com/search?term=${encodeURIComponent(trimmed)}&media=music&entity=song&limit=12`,
       );
-    });
+      if (!res.ok) throw new Error("Search failed");
+      const json = (await res.json()) as {
+        results?: Array<{
+          trackId?: number;
+          trackName?: string;
+          artistName?: string;
+          collectionName?: string;
+          previewUrl?: string;
+          artworkUrl100?: string;
+        }>;
+      };
+      const tracks: SearchTrackResult[] = (json.results ?? [])
+        .filter((r) => r.trackId && r.trackName && r.artistName && r.previewUrl)
+        .map((r) => ({
+          trackId: r.trackId!,
+          trackName: r.trackName!,
+          artistName: r.artistName!,
+          collectionName: r.collectionName ?? "",
+          previewUrl: r.previewUrl!,
+          artworkUrl: (r.artworkUrl100 ?? "").replace("100x100bb", "300x300bb"),
+        }));
+      setSearchResults(tracks);
+      if (tracks.length === 0) {
+        setInputError(`No playable songs found for "${trimmed}".`);
+      }
+    } catch {
+      setInputError("Could not search music right now. Please try again.");
+    } finally {
+      setSearching(false);
+    }
   };
 
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -498,10 +627,16 @@ export function SpotifyWindow({
             })}
           </div>
 
-          {embedReady ? (
+          {embedReady || activeSearchTrack ? (
             <button
               type="button"
-              onClick={() => controllerRef.current?.togglePlay()}
+              onClick={() => {
+                if (activeSearchTrack) {
+                  playSearchTrack(activeSearchTrack);
+                } else {
+                  controllerRef.current?.togglePlay();
+                }
+              }}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 active:scale-95"
             >
               {isPlaying ? (
@@ -524,12 +659,12 @@ export function SpotifyWindow({
           ) : null}
         </div>
 
-        {/* Custom Spotify Link / URI Loader */}
+        {/* Search Songs or Paste Spotify Link */}
         <form onSubmit={handleLoadCustom} className="flex flex-wrap items-center gap-2">
           <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-full border border-white/14 bg-white/8 px-3 py-1.5 focus-within:border-white/35">
-            <Link2 className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
+            <Search className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
             <label htmlFor="spotify-uri-input" className="sr-only">
-              Paste Spotify track, album, or playlist URL
+              Search any song or paste Spotify URL
             </label>
             <input
               id="spotify-uri-input"
@@ -540,23 +675,134 @@ export function SpotifyWindow({
                 if (inputError) setInputError(null);
               }}
               onKeyDown={handleInputKeyDown}
-              placeholder="Paste any Spotify track or playlist link..."
+              placeholder="Search any song/artist or paste Spotify link..."
               className="min-w-0 flex-1 bg-transparent text-xs text-white placeholder:text-white/45 focus:outline-none"
             />
           </div>
           <button
             type="submit"
-            className="cursor-pointer rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black transition hover:bg-white/90 active:scale-95"
+            disabled={searching}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black transition hover:bg-white/90 active:scale-95 disabled:opacity-60"
           >
-            Load
+            {searching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            <span>{customInput.trim().includes("spotify") ? "Load" : "Search"}</span>
           </button>
         </form>
         {inputError ? (
           <p className="text-[11px] text-rose-300">{inputError}</p>
         ) : null}
 
+        {/* Hidden HTML5 Audio Element for Search Preview Playback */}
+        <audio
+          ref={audioRef}
+          preload="none"
+          onPlay={() => {
+            const tr = activeSearchTrackRef.current;
+            const audio = audioRef.current;
+            if (!tr || !audio) return;
+            const durMs = Number.isFinite(audio.duration) ? audio.duration * 1000 : 30000;
+            const posMs = audio.currentTime * 1000;
+            setIsPlaying(true);
+            setPositionMs(posMs);
+            setDurationMs(durMs);
+            emitSearchPlayback(tr, true, posMs, durMs);
+          }}
+          onPause={() => {
+            const tr = activeSearchTrackRef.current;
+            const audio = audioRef.current;
+            setIsPlaying(false);
+            if (tr && audio) {
+              const durMs = Number.isFinite(audio.duration) ? audio.duration * 1000 : 30000;
+              emitSearchPlayback(tr, false, audio.currentTime * 1000, durMs);
+            }
+          }}
+          onTimeUpdate={() => {
+            const tr = activeSearchTrackRef.current;
+            const audio = audioRef.current;
+            if (!tr || !audio || audio.paused) return;
+            const durMs = Number.isFinite(audio.duration) ? audio.duration * 1000 : 30000;
+            const posMs = audio.currentTime * 1000;
+            setPositionMs(posMs);
+            setDurationMs(durMs);
+            emitSearchPlayback(tr, true, posMs, durMs);
+          }}
+          onEnded={() => {
+            const tr = activeSearchTrackRef.current;
+            setIsPlaying(false);
+            setPositionMs(0);
+            if (tr) emitSearchPlayback(tr, false, 0, 30000);
+          }}
+        />
+
+        {/* Search Results Panel */}
+        {viewMode === "search" ? (
+          <div className="flex min-h-[352px] flex-col gap-2 rounded-2xl border border-white/10 bg-[#121212] p-3">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <span className="text-xs font-semibold text-white/80">
+                {searching ? "Searching catalog…" : `${searchResults.length} song results`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setViewMode("embed")}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white/80 hover:bg-white/20 hover:text-white"
+              >
+                <ArrowLeft className="h-3 w-3" aria-hidden="true" />
+                <span>Back to Spotify</span>
+              </button>
+            </div>
+
+            <div className="macos-scroll flex max-h-[296px] flex-1 flex-col gap-1.5 overflow-y-auto pr-1">
+              {searchResults.map((track) => {
+                const isCurrent = activeSearchTrack?.trackId === track.trackId;
+                return (
+                  <button
+                    key={track.trackId}
+                    type="button"
+                    onClick={() => playSearchTrack(track)}
+                    className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition ${
+                      isCurrent
+                        ? "bg-[#1DB954]/20 ring-1 ring-[#1DB954]/50"
+                        : "bg-white/[0.04] hover:bg-white/10"
+                    }`}
+                  >
+                    <img
+                      src={track.artworkUrl}
+                      alt=""
+                      className="h-10 w-10 shrink-0 rounded-lg object-cover ring-1 ring-white/15"
+                    />
+                    <div className="min-w-0 flex-1 leading-tight">
+                      <div
+                        className={`truncate text-xs font-semibold ${
+                          isCurrent ? "text-[#1ed760]" : "text-white"
+                        }`}
+                      >
+                        {track.trackName}
+                      </div>
+                      <div className="truncate text-[11px] text-white/60">
+                        {track.artistName}
+                        {track.collectionName ? ` · ${track.collectionName}` : ""}
+                      </div>
+                    </div>
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/12 text-white">
+                      {isCurrent && isPlaying ? (
+                        <Pause className="h-3.5 w-3.5 fill-current text-[#1ed760]" />
+                      ) : (
+                        <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+
         {/* Official Spotify IFrame Embed Container */}
-        <div className="relative min-h-[352px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#121212]">
+        <div
+          className={`relative min-h-[352px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#121212] ${
+            viewMode === "search" ? "hidden" : ""
+          }`}
+        >
           {!embedReady ? (
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-white/55">
               <Disc3 className="h-6 w-6 motion-safe:animate-spin text-[#1DB954]" />
@@ -567,7 +813,7 @@ export function SpotifyWindow({
         </div>
 
         <p className="text-[11px] leading-relaxed text-white/50">
-          Logged-out visitors hear 30-second previews directly in the player. Visitors signed into Spotify in their browser get full-length playback, synced live with the Dynamic Island.
+          Search any song or artist for instant 30s previews synced with the Dynamic Island, or play your Spotify playlists above.
         </p>
       </div>
     </div>
