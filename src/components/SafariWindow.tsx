@@ -23,6 +23,12 @@ export const PROJECT_BOOKMARKS: SafariBookmark[] = [
     subtitle: "umak-csfd.vercel.app",
     url: "https://umak-csfd.vercel.app/",
   },
+  {
+    id: "automata-calculator",
+    label: "Automata Calculator",
+    subtitle: "automata-calculator.vercel.app",
+    url: "https://automata-calculator.vercel.app/",
+  },
 ];
 
 function normalizeUrl(raw: string): string {

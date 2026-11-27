@@ -48,6 +48,15 @@ const PROJECTS: ProjectItem[] = [
     demoUrl: "https://umak-csfd.vercel.app/",
   },
   {
+    id: "automata-calculator",
+    idx: "02 / COMPUTATION TOOL",
+    title: "Automata Calculator",
+    desc: "Interactive automata theory & computation calculator — click Live Demo to launch it inside Safari.",
+    tag: "Web App · Vercel · 2026",
+    demoSummary: "Hosted at automata-calculator.vercel.app — opens live inside your built-in Safari browser.",
+    demoUrl: "https://automata-calculator.vercel.app/",
+  },
+  {
     id: "kinetic-ds",
     idx: "02 / DESIGN SYSTEM",
     title: "Kinetic Design System",
