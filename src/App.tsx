@@ -411,7 +411,21 @@ export default function App() {
       ) : null}
 
       {/* 3. Top-Center Dynamic Island */}
-      <PortfolioDynamicIsland visible={phase === "desktop"} />
+      <PortfolioDynamicIsland
+        visible={phase === "desktop"}
+        themeMode={themeMode}
+        onToggleTheme={() => setThemeMode((m) => (m === "dark" ? "light" : "dark"))}
+        onOpenSpotify={() => {
+          setSpotifyOpen(true);
+          setSpotifyMinimized(false);
+          setFocusedWindow("spotify");
+        }}
+        onOpenPhotoBooth={() => {
+          setPhotoBoothOpen(true);
+          setPhotoBoothMinimized(false);
+          setFocusedWindow("photobooth");
+        }}
+      />
 
       {/* 4. macOS "Golden Gate" Liquid Glass Desktop */}
       <div

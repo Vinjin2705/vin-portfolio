@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
+  Camera,
   Check,
   CheckCircle2,
   Copy,
@@ -10,11 +11,16 @@ import {
   Github,
   Linkedin,
   Loader2,
+  Moon,
+  Music2,
   Pause,
   Play,
   Radio,
   Rewind,
+  RotateCcw,
   Sparkles,
+  Sun,
+  Timer,
   X,
 } from "lucide-react";
 import { DynamicIsland, DynamicIslandView } from "@/components/motion/dynamic-island";
@@ -22,15 +28,63 @@ import { useDynamicIsland } from "@/context/DynamicIslandContext";
 
 interface PortfolioDynamicIslandProps {
   visible: boolean;
+  themeMode?: "dark" | "light";
+  onToggleTheme?: () => void;
+  onOpenSpotify?: () => void;
+  onOpenPhotoBooth?: () => void;
 }
 
-export function PortfolioDynamicIsland({ visible }: PortfolioDynamicIslandProps) {
+export function PortfolioDynamicIsland({
+  visible,
+  themeMode = "dark",
+  onToggleTheme,
+  onOpenSpotify,
+  onOpenPhotoBooth,
+}: PortfolioDynamicIslandProps) {
   const { state, payload, trigger, collapse } = useDynamicIsland();
   const [copied, setCopied] = useState(false);
+  const [islandTab, setIslandTab] = useState<"contact" | "widgets">("contact");
+  const [timerSec, setTimerSec] = useState(0);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [manilaTime, setManilaTime] = useState("");
   const copyTimerRef = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const activeView = state === "idle" ? null : state;
+
+  useEffect(() => {
+    const update = () => {
+      setManilaTime(
+        new Date().toLocaleTimeString("en-US", {
+          timeZone: "Asia/Manila",
+          hour: "numeric",
+          minute: "2-digit",
+        }),
+      );
+    };
+    update();
+    const id = window.setInterval(update, 15000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!timerRunning || timerSec <= 0) return;
+    const id = window.setInterval(() => {
+      setTimerSec((prev) => {
+        if (prev <= 1) {
+          setTimerRunning(false);
+          trigger("success", {
+            title: "Focus timer complete",
+            subtitle: "Take a quick breather",
+            autoCollapseMs: 4000,
+          });
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [timerRunning, timerSec, trigger]);
 
   useEffect(() => {
     return () => {
@@ -95,10 +149,20 @@ export function PortfolioDynamicIsland({ visible }: PortfolioDynamicIslandProps)
               type="button"
               id="dynamic-island-idle"
               onClick={() => trigger("contact")}
-              aria-label="Open quick contact card"
-              title="Click for contact card"
-              className="flex h-[30px] w-[112px] cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-white"
+              aria-label="Open Dynamic Island hub"
+              title="Click for Contact & WinIsland Widgets"
+              className="group flex h-[30px] min-w-[116px] cursor-pointer items-center justify-between gap-2.5 rounded-full px-3 focus-visible:outline-2 focus-visible:outline-white"
             >
+              <img
+                src="/capybara-logo.png"
+                alt=""
+                className="h-3.5 w-3.5 object-contain opacity-90 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
+              />
+              {timerSec > 0 ? (
+                <span className="text-[11px] font-semibold tabular-nums text-amber-300">
+                  {Math.floor(timerSec / 60)}:{(timerSec % 60).toString().padStart(2, "0")}
+                </span>
+              ) : null}
               <span className="relative flex h-2.5 w-2.5 items-center justify-center">
                 <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.95)]" />
@@ -147,93 +211,218 @@ export function PortfolioDynamicIsland({ visible }: PortfolioDynamicIslandProps)
             </div>
           </DynamicIslandView>
 
-          {/* Expanded Contact Card on click */}
+          {/* Expanded Contact & WinIsland Widgets Hub */}
           <DynamicIslandView id="contact" className="px-4 py-3.5">
-            <div className="flex w-[276px] max-w-[calc(100vw-40px)] flex-col gap-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <img
-                    src="/capybara-logo.png"
-                    alt=""
-                    className="h-4 w-4 object-contain"
-                  />
-                  <div className="text-left leading-tight">
-                    <div className="text-xs font-semibold text-white">Vin</div>
-                    <div className="text-[10.5px] text-white/55">
-                      hello@vin.studio
-                    </div>
-                  </div>
+            <div className="flex w-[292px] max-w-[calc(100vw-40px)] flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1 rounded-full bg-white/10 p-0.5 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setIslandTab("contact")}
+                    className={`cursor-pointer rounded-full px-2.5 py-1 transition ${
+                      islandTab === "contact"
+                        ? "bg-white text-black"
+                        : "text-white/70 hover:text-white"
+                    }`}
+                  >
+                    Contact
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIslandTab("widgets")}
+                    className={`cursor-pointer rounded-full px-2.5 py-1 transition ${
+                      islandTab === "widgets"
+                        ? "bg-white text-black"
+                        : "text-white/70 hover:text-white"
+                    }`}
+                  >
+                    Widgets
+                  </button>
                 </div>
                 <button
                   type="button"
                   onClick={collapse}
-                  aria-label="Close contact card"
+                  aria-label="Close Dynamic Island hub"
                   className="cursor-pointer rounded-full p-1 text-white/50 hover:bg-white/10 hover:text-white transition"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleCopyEmail}
-                  className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
-                    copied
-                      ? "bg-emerald-500 text-black"
-                      : "bg-white text-black hover:bg-white/90"
-                  }`}
-                >
-                  {copied ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
-                      <span>Copied!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Copy Email</span>
-                    </>
-                  )}
-                </button>
+              {islandTab === "contact" ? (
+                <>
+                  <div className="flex items-center gap-2">
+                    <img
+                      src="/capybara-logo.png"
+                      alt=""
+                      className="h-5 w-5 object-contain"
+                    />
+                    <div className="text-left leading-tight">
+                      <div className="text-xs font-semibold text-white">Vin</div>
+                      <div className="text-[10.5px] text-white/55">
+                        hello@vin.studio &middot; Manila {manilaTime}
+                      </div>
+                    </div>
+                  </div>
 
-                <a
-                  href="https://github.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="GitHub"
-                  title="GitHub"
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white/85 ring-1 ring-white/12 transition hover:bg-white/20 hover:text-white"
-                >
-                  <Github className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
-                <a
-                  href="https://linkedin.com"
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="LinkedIn"
-                  title="LinkedIn"
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white/85 ring-1 ring-white/12 transition hover:bg-white/20 hover:text-white"
-                >
-                  <Linkedin className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
-                <a
-                  href="#resume"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    trigger("success", {
-                      title: "Resume ready",
-                      subtitle: "Vin_Resume_2026.pdf",
-                      autoCollapseMs: 3000,
-                    });
-                  }}
-                  aria-label="Resume"
-                  title="Resume"
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white/85 ring-1 ring-white/12 transition hover:bg-white/20 hover:text-white"
-                >
-                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                </a>
-              </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCopyEmail}
+                      className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                        copied
+                          ? "bg-emerald-500 text-black"
+                          : "bg-white text-black hover:bg-white/90"
+                      }`}
+                    >
+                      {copied ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 stroke-[2.5]" aria-hidden="true" />
+                          <span>Copied!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Copy Email</span>
+                        </>
+                      )}
+                    </button>
+
+                    <a
+                      href="https://github.com/Vinjin2705"
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label="GitHub"
+                      title="GitHub"
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white/85 ring-1 ring-white/12 transition hover:bg-white/20 hover:text-white"
+                    >
+                      <Github className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                    <a
+                      href="https://linkedin.com"
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label="LinkedIn"
+                      title="LinkedIn"
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white/85 ring-1 ring-white/12 transition hover:bg-white/20 hover:text-white"
+                    >
+                      <Linkedin className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                    <a
+                      href="#resume"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        trigger("success", {
+                          title: "Resume ready",
+                          subtitle: "Vin_Resume_2026.pdf",
+                          autoCollapseMs: 3000,
+                        });
+                      }}
+                      aria-label="Resume"
+                      title="Resume"
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/10 text-white/85 ring-1 ring-white/12 transition hover:bg-white/20 hover:text-white"
+                    >
+                      <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-col gap-2.5">
+                  {/* Focus Timer Widget */}
+                  <div className="flex items-center justify-between rounded-2xl bg-white/8 px-3 py-2 ring-1 ring-white/10">
+                    <div className="flex items-center gap-2">
+                      <Timer className="h-4 w-4 text-amber-300" aria-hidden="true" />
+                      <div className="text-left leading-tight">
+                        <div className="text-[11px] font-medium text-white/60">Focus Timer</div>
+                        <div className="text-sm font-semibold tabular-nums text-white">
+                          {Math.floor(timerSec / 60)}:{(timerSec % 60).toString().padStart(2, "0")}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {timerSec === 0 ? (
+                        [5, 15, 25].map((mins) => (
+                          <button
+                            key={mins}
+                            type="button"
+                            onClick={() => {
+                              setTimerSec(mins * 60);
+                              setTimerRunning(true);
+                            }}
+                            className="cursor-pointer rounded-full bg-white/12 px-2 py-1 text-[10.5px] font-semibold text-white hover:bg-white/22"
+                          >
+                            {mins}m
+                          </button>
+                        ))
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setTimerRunning((r) => !r)}
+                            aria-label={timerRunning ? "Pause timer" : "Resume timer"}
+                            className="grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-white text-black"
+                          >
+                            {timerRunning ? (
+                              <Pause className="h-3 w-3 fill-current" />
+                            ) : (
+                              <Play className="h-3 w-3 fill-current ml-0.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTimerRunning(false);
+                              setTimerSec(0);
+                            }}
+                            aria-label="Reset timer"
+                            className="grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-white/12 text-white/80 hover:bg-white/20"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Quick OS Launchers */}
+                  <div className="grid grid-cols-3 gap-1.5 text-[11px] font-medium">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        collapse();
+                        onOpenSpotify?.();
+                      }}
+                      className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2 text-white/90 hover:bg-white/18 transition"
+                    >
+                      <Music2 className="h-3.5 w-3.5 text-[#1ed760]" aria-hidden="true" />
+                      <span>Spotify</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        collapse();
+                        onOpenPhotoBooth?.();
+                      }}
+                      className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2 text-white/90 hover:bg-white/18 transition"
+                    >
+                      <Camera className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                      <span>Booth</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onToggleTheme?.()}
+                      className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-white/10 py-2 text-white/90 hover:bg-white/18 transition"
+                    >
+                      {themeMode === "dark" ? (
+                        <Sun className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                      ) : (
+                        <Moon className="h-3.5 w-3.5 text-sky-300" aria-hidden="true" />
+                      )}
+                      <span>{themeMode === "dark" ? "Light" : "Dark"}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </DynamicIslandView>
 
