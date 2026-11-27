@@ -67,12 +67,6 @@ interface SpotifyPreset {
 
 const SPOTIFY_PRESETS: SpotifyPreset[] = [
   {
-    id: "vins-mix",
-    title: "Vin’s Mix",
-    subtitle: "Spotify · Curated playlist",
-    uri: "spotify:playlist:6Cu95CAAPplxVPihSQPm4Q",
-  },
-  {
     id: "lofi-beats",
     title: "lofi beats",
     subtitle: "Spotify · Chill study & coding",
@@ -194,6 +188,7 @@ export function SpotifyWindow({
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<SearchTrackResult[]>([]);
   const [activeSearchTrack, setActiveSearchTrack] = useState<SearchTrackResult | null>(null);
+  const [privateEmbedUri, setPrivateEmbedUri] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const activeSearchTrackRef = useRef<SearchTrackResult | null>(null);
   activeSearchTrackRef.current = activeSearchTrack;
@@ -404,7 +399,15 @@ export function SpotifyWindow({
     setViewMode("embed");
     setSelectedPreset(preset);
     setInputError(null);
-    controllerRef.current?.loadUri(preset.uri);
+    setPrivateEmbedUri(null);
+    void fetchSpotifyOEmbed(preset.uri).then((meta) => {
+      if (!meta) {
+        setPrivateEmbedUri(preset.uri);
+      } else {
+        setPrivateEmbedUri(null);
+        controllerRef.current?.loadUri(preset.uri);
+      }
+    });
   };
 
   const handleLoadCustom = async (e: React.FormEvent) => {
@@ -428,10 +431,15 @@ export function SpotifyWindow({
         uri: parsed,
       };
       setSelectedPreset(nextPreset);
-      controllerRef.current?.loadUri(parsed);
+      setPrivateEmbedUri(null);
       setCustomInput("");
       void fetchSpotifyOEmbed(parsed).then((meta) => {
-        if (!meta) return;
+        if (!meta) {
+          setPrivateEmbedUri(parsed);
+          return;
+        }
+        setPrivateEmbedUri(null);
+        controllerRef.current?.loadUri(parsed);
         setSelectedPreset((prev) =>
           prev.id === parsed ? { ...prev, title: meta.title, subtitle: "Spotify" } : prev,
         );
@@ -803,13 +811,48 @@ export function SpotifyWindow({
             viewMode === "search" ? "hidden" : ""
           }`}
         >
-          {!embedReady ? (
+          {privateEmbedUri ? (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#121212]/95 p-6 text-center">
+              <Music2 className="h-8 w-8 text-[#1DB954]" aria-hidden="true" />
+              <div className="max-w-sm space-y-1">
+                <div className="text-sm font-semibold text-white">
+                  This Spotify playlist is currently Private
+                </div>
+                <p className="text-xs leading-relaxed text-white/60">
+                  Spotify embeds only load public playlists. Open it in Spotify &rarr;{" "}
+                  <span className="text-white/85">&middot;&middot;&middot; &rarr; Make public</span>, or switch to another station.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleSelectPreset(SPOTIFY_PRESETS[0])}
+                  className="cursor-pointer rounded-full bg-[#1DB954] px-4 py-1.5 text-xs font-semibold text-black transition hover:brightness-110"
+                >
+                  Play {SPOTIFY_PRESETS[0].title}
+                </button>
+                {spotifyUriToOpenUrl(privateEmbedUri) ? (
+                  <a
+                    href={spotifyUriToOpenUrl(privateEmbedUri)!}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-full bg-white/12 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
+                  >
+                    Open in Spotify &nearr;
+                  </a>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+          {!embedReady && !privateEmbedUri ? (
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-white/55">
               <Disc3 className="h-6 w-6 motion-safe:animate-spin text-[#1DB954]" />
               <span>Connecting to Spotify player…</span>
             </div>
           ) : null}
-          <div ref={mountRef} className="h-[352px] w-full" />
+          <div className="h-[352px] w-full">
+            <div ref={mountRef} className="h-[352px] w-full" />
+          </div>
         </div>
 
         <p className="text-[11px] leading-relaxed text-white/50">
