@@ -122,7 +122,7 @@ export function PortfolioDynamicIsland({
   }, [state, payload, trigger, collapse]);
 
   const handleCopyEmail = () => {
-    navigator.clipboard?.writeText("hello@vin.studio").catch(() => {});
+    navigator.clipboard?.writeText("blancocarlvincent@gmail.com").catch(() => {});
     setCopied(true);
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
     copyTimerRef.current = window.setTimeout(() => {
@@ -260,7 +260,7 @@ export function PortfolioDynamicIsland({
                     <div className="text-left leading-tight">
                       <div className="text-xs font-semibold text-white">Vin</div>
                       <div className="text-[10.5px] text-white/55">
-                        hello@vin.studio &middot; Manila {manilaTime}
+                        blancocarlvincent@gmail.com &middot; Manila {manilaTime}
                       </div>
                     </div>
                   </div>

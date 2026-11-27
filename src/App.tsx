@@ -357,13 +357,13 @@ export default function App() {
   const handleCopyEmail = () => {
     trigger("loading", {
       title: "Copying email...",
-      subtitle: "hello@vin.studio",
+      subtitle: "blancocarlvincent@gmail.com",
     });
-    navigator.clipboard?.writeText("hello@vin.studio").catch(() => {});
+    navigator.clipboard?.writeText("blancocarlvincent@gmail.com").catch(() => {});
     window.setTimeout(() => {
       trigger("success", {
         title: "Copied to clipboard",
-        subtitle: "hello@vin.studio",
+        subtitle: "blancocarlvincent@gmail.com",
         autoCollapseMs: 3500,
       });
     }, 550);
@@ -1219,25 +1219,25 @@ export default function App() {
                         className="flex cursor-pointer items-center justify-between rounded-2xl border border-white/12 bg-white/5 px-4 py-3.5 text-sm text-white transition hover:-translate-y-0.5 hover:bg-white/12"
                       >
                         <span>Email (click to copy)</span>
-                        <span className="text-[13px] text-white/60">hello@vin.studio</span>
+                        <span className="text-[13px] text-white/60">blancocarlvincent@gmail.com</span>
                       </button>
                       <a
-                        href="https://github.com"
+                        href="https://github.com/Vinjin2705"
                         target="_blank"
                         rel="noreferrer"
                         className="flex items-center justify-between rounded-2xl border border-white/12 bg-white/5 px-4 py-3.5 text-sm text-white transition hover:-translate-y-0.5 hover:bg-white/12"
                       >
                         <span>GitHub</span>
-                        <span className="text-[13px] text-white/60">github.com/vin &nearr;</span>
+                        <span className="text-[13px] text-white/60">github.com/Vinjin2705 &#8599;</span>
                       </a>
                       <a
-                        href="https://x.com"
+                        href="https://www.instagram.com/vin.cl/"
                         target="_blank"
                         rel="noreferrer"
                         className="flex items-center justify-between rounded-2xl border border-white/12 bg-white/5 px-4 py-3.5 text-sm text-white transition hover:-translate-y-0.5 hover:bg-white/12"
                       >
-                        <span>X / Twitter</span>
-                        <span className="text-[13px] text-white/60">@vin &nearr;</span>
+                        <span>Instagram</span>
+                        <span className="text-[13px] text-white/60">@vin.cl &#8599;</span>
                       </a>
                     </div>
                   </div>

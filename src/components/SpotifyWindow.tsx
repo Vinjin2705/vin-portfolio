@@ -837,7 +837,7 @@ export function SpotifyWindow({
                     rel="noreferrer"
                     className="rounded-full bg-white/12 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
                   >
-                    Open in Spotify &nearr;
+                    Open in Spotify &#8599;
                   </a>
                 ) : null}
               </div>
