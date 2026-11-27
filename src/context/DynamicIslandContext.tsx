@@ -42,6 +42,7 @@ interface DynamicIslandContextValue {
   state: DynamicIslandState;
   payload: DynamicIslandPayload;
   trigger: (nextState: DynamicIslandState, nextPayload?: DynamicIslandPayload) => void;
+  setBackgroundMedia: (mediaPayload: DynamicIslandPayload | null) => void;
   collapse: () => void;
 }
 
@@ -50,6 +51,9 @@ const DynamicIslandContext = createContext<DynamicIslandContextValue | null>(nul
 export function DynamicIslandProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<DynamicIslandState>("idle");
   const [payload, setPayload] = useState<DynamicIslandPayload>({});
+  const stateRef = useRef<DynamicIslandState>("idle");
+  stateRef.current = state;
+  const bgMediaRef = useRef<DynamicIslandPayload | null>(null);
   const timerRef = useRef<number | null>(null);
 
   const clearTimer = useCallback(() => {
@@ -59,11 +63,44 @@ export function DynamicIslandProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const restoreMediaOrIdle = useCallback(() => {
+    if (bgMediaRef.current) {
+      setState("media");
+      setPayload(bgMediaRef.current);
+    } else {
+      setState("idle");
+      setPayload({});
+    }
+  }, []);
+
   const collapse = useCallback(() => {
     clearTimer();
-    setState("idle");
-    setPayload({});
-  }, [clearTimer]);
+    if (stateRef.current === "media" || stateRef.current === "media-expanded") {
+      bgMediaRef.current = null;
+      setState("idle");
+      setPayload({});
+      return;
+    }
+    restoreMediaOrIdle();
+  }, [clearTimer, restoreMediaOrIdle]);
+
+  const setBackgroundMedia = useCallback(
+    (mediaPayload: DynamicIslandPayload | null) => {
+      bgMediaRef.current = mediaPayload;
+      const cur = stateRef.current;
+      if (cur === "idle" || cur === "media" || cur === "media-expanded") {
+        clearTimer();
+        if (mediaPayload) {
+          setState(cur === "media-expanded" ? "media-expanded" : "media");
+          setPayload(mediaPayload);
+        } else {
+          setState("idle");
+          setPayload({});
+        }
+      }
+    },
+    [clearTimer],
+  );
 
   const trigger = useCallback(
     (nextState: DynamicIslandState, nextPayload: DynamicIslandPayload = {}) => {
@@ -77,20 +114,19 @@ export function DynamicIslandProvider({ children }: { children: ReactNode }) {
 
       if (nextState !== "idle" && delay && delay > 0) {
         timerRef.current = window.setTimeout(() => {
-          setState("idle");
-          setPayload({});
           timerRef.current = null;
+          restoreMediaOrIdle();
         }, delay);
       }
     },
-    [clearTimer],
+    [clearTimer, restoreMediaOrIdle],
   );
 
   useEffect(() => clearTimer, [clearTimer]);
 
   const value = useMemo(
-    () => ({ state, payload, trigger, collapse }),
-    [state, payload, trigger, collapse],
+    () => ({ state, payload, trigger, setBackgroundMedia, collapse }),
+    [state, payload, trigger, setBackgroundMedia, collapse],
   );
 
   return (

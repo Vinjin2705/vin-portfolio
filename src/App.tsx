@@ -84,7 +84,7 @@ const TAB_LABELS: Record<TabId, string> = {
 
 export default function App() {
   const reducedMotion = Boolean(useReducedMotion());
-  const { state: islandState, trigger, collapse } = useDynamicIsland();
+  const { state: islandState, trigger, setBackgroundMedia, collapse } = useDynamicIsland();
 
   const [phase, setPhase] = useState<BootPhase>(() =>
     typeof window !== "undefined" &&
@@ -319,16 +319,6 @@ export default function App() {
 
   const handleMinimize = () => {
     setIsMinimized(true);
-    trigger("action", {
-      title: "Window minimized",
-      subtitle: "Click to bring back",
-      actionLabel: "Restore",
-      onAction: () => {
-        setIsMinimized(false);
-        collapse();
-      },
-      autoCollapseMs: 4500,
-    });
   };
 
   const handleCopyEmail = () => {
@@ -1402,20 +1392,7 @@ export default function App() {
           minimized={photoBoothMinimized}
           focused={focusedWindow === "photobooth"}
           onFocus={() => setFocusedWindow("photobooth")}
-          onMinimize={() => {
-            setPhotoBoothMinimized(true);
-            trigger("action", {
-              title: "Photo Booth minimized",
-              subtitle: "Click to bring back",
-              actionLabel: "Restore",
-              onAction: () => {
-                setPhotoBoothMinimized(false);
-                setFocusedWindow("photobooth");
-                collapse();
-              },
-              autoCollapseMs: 4000,
-            });
-          }}
+          onMinimize={() => setPhotoBoothMinimized(true)}
           onClose={() => {
             setPhotoBoothOpen(false);
             setPhotoBoothMinimized(false);
@@ -1429,29 +1406,11 @@ export default function App() {
           minimized={spotifyMinimized}
           focused={focusedWindow === "spotify"}
           onFocus={() => setFocusedWindow("spotify")}
-          onMinimize={() => {
-            setSpotifyMinimized(true);
-            trigger("action", {
-              title: "Spotify minimized",
-              subtitle: "Audio keeps playing",
-              actionLabel: "Restore",
-              onAction: () => {
-                setSpotifyMinimized(false);
-                setFocusedWindow("spotify");
-                collapse();
-              },
-              autoCollapseMs: 3500,
-            });
-          }}
+          onMinimize={() => setSpotifyMinimized(true)}
           onClose={() => {
             setSpotifyOpen(false);
             setSpotifyMinimized(false);
-            if (
-              islandStateRef.current === "media" ||
-              islandStateRef.current === "media-expanded"
-            ) {
-              collapse();
-            }
+            setBackgroundMedia(null);
           }}
           controllerRef={spotifyControllerRef}
           onPlaybackChange={(info: SpotifyPlaybackInfo) => {
@@ -1475,14 +1434,9 @@ export default function App() {
             };
 
             if (info.isPlaying) {
-              const view =
-                islandStateRef.current === "media-expanded" ? "media-expanded" : "media";
-              trigger(view, { ...nextPayload, autoCollapseMs: 0 });
-            } else if (
-              islandStateRef.current === "media" ||
-              islandStateRef.current === "media-expanded"
-            ) {
-              trigger(islandStateRef.current, { ...nextPayload, autoCollapseMs: 3500 });
+              setBackgroundMedia(nextPayload);
+            } else {
+              setBackgroundMedia(null);
             }
           }}
         />
