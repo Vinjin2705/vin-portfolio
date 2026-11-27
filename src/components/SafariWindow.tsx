@@ -23,12 +23,6 @@ export const PROJECT_BOOKMARKS: SafariBookmark[] = [
     subtitle: "umak-csfd.vercel.app",
     url: "https://umak-csfd.vercel.app/",
   },
-  {
-    id: "vin-portfolio",
-    label: "Vin Portfolio",
-    subtitle: "vin-portfolio-chi.vercel.app",
-    url: "https://vin-portfolio-chi.vercel.app/",
-  },
 ];
 
 function normalizeUrl(raw: string): string {
