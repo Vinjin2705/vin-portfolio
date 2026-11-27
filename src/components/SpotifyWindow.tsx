@@ -67,6 +67,12 @@ interface SpotifyPreset {
 
 const SPOTIFY_PRESETS: SpotifyPreset[] = [
   {
+    id: "vins-mix",
+    title: "Vin’s Mix",
+    subtitle: "Spotify · Vin’s playlist",
+    uri: "spotify:playlist:6Cu95CAAPplxVPihSQPm4Q",
+  },
+  {
     id: "lofi-beats",
     title: "lofi beats",
     subtitle: "Spotify · Chill study & coding",
@@ -356,7 +362,7 @@ export function SpotifyWindow({
         const audio = audioRef.current;
         if (!audio) return;
         if (audio.paused) {
-          void audio.play().catch(() => {});
+          void audio.play().catch(() => { });
         } else {
           audio.pause();
         }
@@ -377,7 +383,7 @@ export function SpotifyWindow({
     if (activeSearchTrack?.trackId === track.trackId && audio.src) {
       if (audio.paused) {
         controllerRef.current?.pause();
-        void audio.play().catch(() => {});
+        void audio.play().catch(() => { });
       } else {
         audio.pause();
       }
@@ -388,7 +394,7 @@ export function SpotifyWindow({
     setActiveSearchTrack(track);
     audio.src = track.previewUrl;
     audio.currentTime = 0;
-    void audio.play().catch(() => {});
+    void audio.play().catch(() => { });
   };
 
   const handleSelectPreset = (preset: SpotifyPreset) => {
@@ -545,17 +551,14 @@ export function SpotifyWindow({
           ? "perspective(900px) rotateX(18deg) scaleX(0.06) scaleY(0.14)"
           : undefined,
       }}
-      className={`liquid-glass fixed flex origin-bottom flex-col overflow-hidden text-white shadow-[0_30px_80px_rgba(0,0,0,0.65)] ${
-        isDragging
+      className={`liquid-glass fixed flex origin-bottom flex-col overflow-hidden text-white shadow-[0_30px_80px_rgba(0,0,0,0.65)] ${isDragging
           ? "transition-none"
           : "transition-[transform,translate,opacity] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]"
-      } ${focused ? "z-30" : "z-20"} ${
-        isMaximized
+        } ${focused ? "z-30" : "z-20"} ${isMaximized
           ? "inset-3 bottom-20 top-10 rounded-[20px]"
           : "left-1/2 top-1/2 max-h-[calc(100dvh-112px)] w-[min(700px,calc(100vw-24px))] rounded-[22px]"
-      } ${
-        minimized ? "pointer-events-none opacity-0" : "scale-100 opacity-100"
-      }`}
+        } ${minimized ? "pointer-events-none opacity-0" : "scale-100 opacity-100"
+        }`}
     >
       {/* Draggable Spotify Title Bar */}
       <div
@@ -622,11 +625,10 @@ export function SpotifyWindow({
                   key={preset.id}
                   type="button"
                   onClick={() => handleSelectPreset(preset)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                    active
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${active
                       ? "bg-[#1DB954] text-black font-semibold shadow-[0_4px_14px_rgba(29,185,84,0.35)]"
                       : "bg-white/10 text-white/80 hover:bg-white/18 hover:text-white"
-                  }`}
+                    }`}
                 >
                   <Music2 className="h-3 w-3" aria-hidden="true" />
                   <span>{preset.title}</span>
@@ -767,11 +769,10 @@ export function SpotifyWindow({
                     key={track.trackId}
                     type="button"
                     onClick={() => playSearchTrack(track)}
-                    className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition ${
-                      isCurrent
+                    className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition ${isCurrent
                         ? "bg-[#1DB954]/20 ring-1 ring-[#1DB954]/50"
                         : "bg-white/[0.04] hover:bg-white/10"
-                    }`}
+                      }`}
                   >
                     <img
                       src={track.artworkUrl}
@@ -780,9 +781,8 @@ export function SpotifyWindow({
                     />
                     <div className="min-w-0 flex-1 leading-tight">
                       <div
-                        className={`truncate text-xs font-semibold ${
-                          isCurrent ? "text-[#1ed760]" : "text-white"
-                        }`}
+                        className={`truncate text-xs font-semibold ${isCurrent ? "text-[#1ed760]" : "text-white"
+                          }`}
                       >
                         {track.trackName}
                       </div>
@@ -807,9 +807,8 @@ export function SpotifyWindow({
 
         {/* Official Spotify IFrame Embed Container */}
         <div
-          className={`relative min-h-[352px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#121212] ${
-            viewMode === "search" ? "hidden" : ""
-          }`}
+          className={`relative min-h-[352px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#121212] ${viewMode === "search" ? "hidden" : ""
+            }`}
         >
           {privateEmbedUri ? (
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#121212]/95 p-6 text-center">
