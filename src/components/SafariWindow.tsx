@@ -70,9 +70,6 @@ export function SafariWindow({
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
-  const [isNarrow, setIsNarrow] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth <= 780 : false,
-  );
 
   const dragRef = useRef<{
     startX: number;
@@ -80,12 +77,6 @@ export function SafariWindow({
     baseX: number;
     baseY: number;
   } | null>(null);
-
-  useEffect(() => {
-    const onResize = () => setIsNarrow(window.innerWidth <= 780);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
 
   useEffect(() => {
     if (initialUrl && initialUrl !== currentUrl) {
@@ -135,7 +126,7 @@ export function SafariWindow({
   };
 
   const handleStartDrag = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest("button, input, a") || isMaximized || isNarrow) {
+    if ((e.target as HTMLElement).closest("button, input, a") || isMaximized) {
       return;
     }
     onFocus();
@@ -150,9 +141,11 @@ export function SafariWindow({
 
     const onMove = (ev: PointerEvent) => {
       if (!dragRef.current) return;
+      const maxX = Math.max(80, window.innerWidth * 0.45);
+      const maxY = Math.max(80, window.innerHeight * 0.38);
       setOffset({
-        x: dragRef.current.baseX + (ev.clientX - dragRef.current.startX),
-        y: dragRef.current.baseY + (ev.clientY - dragRef.current.startY),
+        x: Math.min(maxX, Math.max(-maxX, dragRef.current.baseX + (ev.clientX - dragRef.current.startX))),
+        y: Math.min(maxY, Math.max(-maxY, dragRef.current.baseY + (ev.clientY - dragRef.current.startY))),
       });
     };
 
@@ -160,16 +153,18 @@ export function SafariWindow({
       dragRef.current = null;
       setIsDragging(false);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointercancel", onUp);
     };
 
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, { once: true });
+    window.addEventListener("pointercancel", onUp, { once: true });
   };
 
   if (!open) return null;
 
-  const activeX = isNarrow ? 0 : offset.x;
-  const activeY = isNarrow ? 0 : offset.y;
+  const activeX = offset.x;
+  const activeY = offset.y;
 
   return (
     <div
@@ -204,7 +199,7 @@ export function SafariWindow({
       <div
         onPointerDown={handleStartDrag}
         title="Drag Safari window"
-        className="flex h-12 shrink-0 cursor-grab select-none items-center gap-3 border-b border-white/12 bg-black/35 px-3.5 active:cursor-grabbing"
+        className="flex h-12 shrink-0 touch-none cursor-grab select-none items-center gap-3 border-b border-white/12 bg-black/35 px-3.5 active:cursor-grabbing"
       >
         <div className="group flex shrink-0 items-center gap-2">
           <button

@@ -133,7 +133,6 @@ export function PhotoBoothWindow({
 
   const handleStartDrag = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest("button") || isMaximized) return;
-    if (window.innerWidth <= 780) return;
     onFocus();
 
     dragRef.current = {
@@ -146,9 +145,11 @@ export function PhotoBoothWindow({
 
     const onMove = (ev: PointerEvent) => {
       if (!dragRef.current) return;
+      const maxX = Math.max(80, window.innerWidth * 0.45);
+      const maxY = Math.max(80, window.innerHeight * 0.38);
       setOffset({
-        x: dragRef.current.baseX + (ev.clientX - dragRef.current.startX),
-        y: dragRef.current.baseY + (ev.clientY - dragRef.current.startY),
+        x: Math.min(maxX, Math.max(-maxX, dragRef.current.baseX + (ev.clientX - dragRef.current.startX))),
+        y: Math.min(maxY, Math.max(-maxY, dragRef.current.baseY + (ev.clientY - dragRef.current.startY))),
       });
     };
 
@@ -156,10 +157,12 @@ export function PhotoBoothWindow({
       dragRef.current = null;
       setIsDragging(false);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointercancel", onUp);
     };
 
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, { once: true });
+    window.addEventListener("pointercancel", onUp, { once: true });
   };
 
   /** Captures one raw 4:3 frame onto an offscreen canvas with the active effect baked in. */
@@ -383,7 +386,7 @@ export function PhotoBoothWindow({
       <div
         onPointerDown={handleStartDrag}
         title="Drag window"
-        className="relative flex h-10 shrink-0 cursor-grab select-none items-center justify-between border-b border-white/12 bg-black/30 px-4 active:cursor-grabbing"
+        className="relative flex h-10 shrink-0 touch-none cursor-grab select-none items-center justify-between border-b border-white/12 bg-black/30 px-4 active:cursor-grabbing"
       >
         <div className="group flex items-center gap-2">
           <button

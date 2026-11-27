@@ -108,7 +108,6 @@ export function SystemSettingsWindow({
 
   const handleStartDrag = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest("button") || isMaximized) return;
-    if (window.innerWidth <= 780) return;
     onFocus();
 
     dragRef.current = {
@@ -121,9 +120,11 @@ export function SystemSettingsWindow({
 
     const onMove = (ev: PointerEvent) => {
       if (!dragRef.current) return;
+      const maxX = Math.max(80, window.innerWidth * 0.45);
+      const maxY = Math.max(80, window.innerHeight * 0.38);
       setOffset({
-        x: dragRef.current.baseX + (ev.clientX - dragRef.current.startX),
-        y: dragRef.current.baseY + (ev.clientY - dragRef.current.startY),
+        x: Math.min(maxX, Math.max(-maxX, dragRef.current.baseX + (ev.clientX - dragRef.current.startX))),
+        y: Math.min(maxY, Math.max(-maxY, dragRef.current.baseY + (ev.clientY - dragRef.current.startY))),
       });
     };
 
@@ -131,10 +132,12 @@ export function SystemSettingsWindow({
       dragRef.current = null;
       setIsDragging(false);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointercancel", onUp);
     };
 
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, { once: true });
+    window.addEventListener("pointercancel", onUp, { once: true });
   };
 
   if (!open) return null;
@@ -182,7 +185,7 @@ export function SystemSettingsWindow({
         <div
           onPointerDown={handleStartDrag}
           title="Drag window"
-          className="group flex cursor-grab items-center gap-2 px-1 py-0.5 active:cursor-grabbing"
+          className="group flex touch-none cursor-grab items-center gap-2 px-1 py-0.5 active:cursor-grabbing"
         >
           <button
             type="button"
@@ -298,7 +301,7 @@ export function SystemSettingsWindow({
       <div className="flex min-h-0 min-w-0 flex-col">
         <div
           onPointerDown={handleStartDrag}
-          className={`flex h-12 shrink-0 cursor-grab select-none items-center justify-between border-b px-5 active:cursor-grabbing ${
+          className={`flex h-12 shrink-0 touch-none cursor-grab select-none items-center justify-between border-b px-5 active:cursor-grabbing ${
             isLight ? "border-black/10" : "border-white/10"
           }`}
         >

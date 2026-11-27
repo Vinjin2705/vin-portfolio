@@ -117,6 +117,7 @@ export default function App() {
   const [isMinimized, setIsMinimized] = useState(false);
   const [isMaximized, setIsMaximized] = useState(false);
   const [winOffset, setWinOffset] = useState({ x: 0, y: 0 });
+  const [winDragging, setWinDragging] = useState(false);
   const [capyMenuOpen, setCapyMenuOpen] = useState(false);
   const [ccOpen, setCcOpen] = useState(false);
   const [glassBlur, setGlassBlur] = useState(28);
@@ -371,7 +372,6 @@ export default function App() {
 
   const handleStartDrag = (e: React.PointerEvent) => {
     if ((e.target as HTMLElement).closest("button") || isMaximized) return;
-    if (window.innerWidth <= 780) return;
 
     dragRef.current = {
       startX: e.clientX,
@@ -379,22 +379,28 @@ export default function App() {
       baseX: winOffset.x,
       baseY: winOffset.y,
     };
+    setWinDragging(true);
 
     const onMove = (ev: PointerEvent) => {
       if (!dragRef.current) return;
+      const maxX = Math.max(80, window.innerWidth * 0.45);
+      const maxY = Math.max(80, window.innerHeight * 0.38);
       setWinOffset({
-        x: dragRef.current.baseX + (ev.clientX - dragRef.current.startX),
-        y: dragRef.current.baseY + (ev.clientY - dragRef.current.startY),
+        x: Math.min(maxX, Math.max(-maxX, dragRef.current.baseX + (ev.clientX - dragRef.current.startX))),
+        y: Math.min(maxY, Math.max(-maxY, dragRef.current.baseY + (ev.clientY - dragRef.current.startY))),
       });
     };
 
     const onUp = () => {
       dragRef.current = null;
+      setWinDragging(false);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointercancel", onUp);
     };
 
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, { once: true });
+    window.addEventListener("pointercancel", onUp, { once: true });
   };
 
   return (
@@ -738,7 +744,11 @@ export default function App() {
                   : "perspective(900px) rotateX(18deg) scaleX(0.06) scaleY(0.14)"
                 : undefined,
             }}
-            className={`liquid-glass grid origin-bottom overflow-hidden transition-[transform,translate,opacity] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${
+            className={`liquid-glass grid origin-bottom overflow-hidden ${
+              winDragging
+                ? "transition-none"
+                : "transition-[transform,translate,opacity] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]"
+            } ${
               isMaximized
                 ? "h-full w-full rounded-[18px]"
                 : "h-full w-full max-w-[1040px] md:h-[min(620px,100%)] rounded-[22px] md:rounded-[26px]"
@@ -758,7 +768,7 @@ export default function App() {
               <div
                 onPointerDown={handleStartDrag}
                 title="Drag window"
-                className="group flex cursor-grab items-center gap-2 px-1.5 py-0.5 active:cursor-grabbing"
+                className="group flex touch-none cursor-grab items-center gap-2 px-1.5 py-0.5 active:cursor-grabbing"
               >
                 <button
                   type="button"
@@ -856,7 +866,7 @@ export default function App() {
             <div className="flex min-h-0 min-w-0 flex-col">
               <div
                 onPointerDown={handleStartDrag}
-                className="hidden h-[54px] shrink-0 cursor-grab select-none items-center justify-between border-b border-white/10 px-6 active:cursor-grabbing md:flex"
+                className="hidden h-[54px] shrink-0 touch-none cursor-grab select-none items-center justify-between border-b border-white/10 px-6 active:cursor-grabbing md:flex"
               >
                 <div className="flex items-center gap-3 text-[13px] font-medium text-white/70">
                   <div className="inline-flex items-center gap-1">
