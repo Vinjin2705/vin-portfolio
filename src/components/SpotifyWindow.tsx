@@ -56,6 +56,12 @@ interface SpotifyPreset {
 
 const SPOTIFY_PRESETS: SpotifyPreset[] = [
   {
+    id: "vins-mix",
+    title: "Vin’s Mix",
+    subtitle: "Spotify · Curated playlist",
+    uri: "spotify:playlist:6Cu95CAAPplxVPihSQPm4Q",
+  },
+  {
     id: "lofi-beats",
     title: "lofi beats",
     subtitle: "Spotify · Chill study & coding",
