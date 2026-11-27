@@ -1,0 +1,569 @@
+import { useEffect, useRef, useState } from "react";
+import { Disc3, Link2, Music2, Pause, Play, Radio } from "lucide-react";
+
+export interface SpotifyPlaybackInfo {
+  isPlaying: boolean;
+  title: string;
+  subtitle: string;
+  artworkUrl?: string;
+  uri: string;
+  positionMs: number;
+  durationMs: number;
+}
+
+interface SpotifyOEmbedMeta {
+  title: string;
+  thumbnailUrl?: string;
+}
+
+const oEmbedCache = new Map<string, SpotifyOEmbedMeta>();
+
+function spotifyUriToOpenUrl(uri: string): string | null {
+  const match = uri.match(/^spotify:(track|album|playlist|episode|show):([a-zA-Z0-9]+)$/);
+  if (!match) return null;
+  return `https://open.spotify.com/${match[1]}/${match[2]}`;
+}
+
+async function fetchSpotifyOEmbed(uri: string): Promise<SpotifyOEmbedMeta | null> {
+  const cached = oEmbedCache.get(uri);
+  if (cached) return cached;
+  const openUrl = spotifyUriToOpenUrl(uri);
+  if (!openUrl) return null;
+  try {
+    const res = await fetch(
+      `https://open.spotify.com/oembed?url=${encodeURIComponent(openUrl)}`,
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { title?: string; thumbnail_url?: string };
+    if (!data.title) return null;
+    const meta: SpotifyOEmbedMeta = {
+      title: data.title,
+      thumbnailUrl: data.thumbnail_url,
+    };
+    oEmbedCache.set(uri, meta);
+    return meta;
+  } catch {
+    return null;
+  }
+}
+
+interface SpotifyPreset {
+  id: string;
+  title: string;
+  subtitle: string;
+  uri: string;
+}
+
+const SPOTIFY_PRESETS: SpotifyPreset[] = [
+  {
+    id: "lofi-beats",
+    title: "lofi beats",
+    subtitle: "Spotify · Chill study & coding",
+    uri: "spotify:playlist:37i9dQZF1DWWQRwui0ExPn",
+  },
+  {
+    id: "night-rain",
+    title: "Late Night Coding",
+    subtitle: "Spotify · Electronic & ambient",
+    uri: "spotify:playlist:37i9dQZF1DX5trt9iNuWmX",
+  },
+  {
+    id: "mint",
+    title: "mint",
+    subtitle: "Spotify · Fresh dance & house",
+    uri: "spotify:playlist:37i9dQZF1DX4dyzvuaRJ0n",
+  },
+  {
+    id: "todays-top",
+    title: "Today’s Top Hits",
+    subtitle: "Spotify · Popular right now",
+    uri: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M",
+  },
+];
+
+interface SpotifyEmbedController {
+  loadUri: (uri: string) => void;
+  play: () => void;
+  pause: () => void;
+  togglePlay: () => void;
+  seek?: (seconds: number) => void;
+  restart?: () => void;
+  destroy?: () => void;
+  addListener: (
+    event: "ready" | "playback_update",
+    cb: (e: {
+      data?: {
+        isPaused?: boolean;
+        isBuffering?: boolean;
+        position?: number;
+        duration?: number;
+        playingURI?: string;
+      };
+    }) => void,
+  ) => void;
+}
+
+interface SpotifyIFrameAPI {
+  createController: (
+    element: HTMLElement,
+    options: { uri: string; width?: string | number; height?: string | number; theme?: string },
+    callback: (controller: SpotifyEmbedController) => void,
+  ) => void;
+}
+
+declare global {
+  interface Window {
+    onSpotifyIframeApiReady?: (api: SpotifyIFrameAPI) => void;
+    __spotifyIFrameApi?: SpotifyIFrameAPI;
+  }
+}
+
+function parseSpotifyInput(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^spotify:(track|album|playlist|episode|show):[a-zA-Z0-9]+$/.test(trimmed)) {
+    return trimmed;
+  }
+  try {
+    const url = new URL(trimmed);
+    if (!url.hostname.includes("spotify.com")) return null;
+    const match = url.pathname.match(/\/(track|album|playlist|episode|show)\/([a-zA-Z0-9]+)/);
+    if (!match) return null;
+    return `spotify:${match[1]}:${match[2]}`;
+  } catch {
+    return null;
+  }
+}
+
+function formatMs(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "0:00";
+  const totalSec = Math.floor(ms / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
+interface SpotifyWindowProps {
+  open: boolean;
+  minimized: boolean;
+  focused: boolean;
+  onFocus: () => void;
+  onMinimize: () => void;
+  onClose: () => void;
+  onPlaybackChange: (info: SpotifyPlaybackInfo) => void;
+  controllerRef: React.MutableRefObject<SpotifyEmbedController | null>;
+}
+
+export type { SpotifyEmbedController };
+
+export function SpotifyWindow({
+  open,
+  minimized,
+  focused,
+  onFocus,
+  onMinimize,
+  onClose,
+  onPlaybackChange,
+  controllerRef,
+}: SpotifyWindowProps) {
+  const [selectedPreset, setSelectedPreset] = useState<SpotifyPreset>(SPOTIFY_PRESETS[0]);
+  const [customInput, setCustomInput] = useState("");
+  const [inputError, setInputError] = useState<string | null>(null);
+  const [embedReady, setEmbedReady] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [positionMs, setPositionMs] = useState(0);
+  const [durationMs, setDurationMs] = useState(0);
+
+  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
+  const [isNarrow, setIsNarrow] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth <= 780 : false,
+  );
+
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{
+    startX: number;
+    startY: number;
+    baseX: number;
+    baseY: number;
+  } | null>(null);
+
+  const activeMetaRef = useRef({
+    title: selectedPreset.title,
+    subtitle: selectedPreset.subtitle,
+    uri: selectedPreset.uri,
+  });
+  activeMetaRef.current = {
+    title: selectedPreset.title,
+    subtitle: selectedPreset.subtitle,
+    uri: selectedPreset.uri,
+  };
+
+  const onPlaybackChangeRef = useRef(onPlaybackChange);
+  onPlaybackChangeRef.current = onPlaybackChange;
+
+  useEffect(() => {
+    const onResize = () => setIsNarrow(window.innerWidth <= 780);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // Load Spotify IFrame API once when Spotify app is opened
+  useEffect(() => {
+    if (!open || !mountRef.current) return;
+    if (controllerRef.current) return;
+
+    let cancelled = false;
+
+    const initController = (IFrameAPI: SpotifyIFrameAPI) => {
+      if (cancelled || !mountRef.current || controllerRef.current) return;
+      mountRef.current.innerHTML = "";
+      IFrameAPI.createController(
+        mountRef.current,
+        {
+          uri: activeMetaRef.current.uri,
+          width: "100%",
+          height: 352,
+          theme: "dark",
+        },
+        (controller) => {
+          if (cancelled) {
+            controller.destroy?.();
+            return;
+          }
+          controllerRef.current = controller;
+
+          controller.addListener("ready", () => {
+            if (!cancelled) setEmbedReady(true);
+          });
+
+          controller.addListener("playback_update", (e) => {
+            if (cancelled || !e?.data) return;
+            const playing = e.data.isPaused === false;
+            const pos = e.data.position ?? 0;
+            const dur = e.data.duration ?? 0;
+            const uri = e.data.playingURI ?? activeMetaRef.current.uri;
+            setIsPlaying(playing);
+            setPositionMs(pos);
+            setDurationMs(dur);
+
+            const emitPlayback = (meta?: SpotifyOEmbedMeta | null) => {
+              if (cancelled) return;
+              const songTitle = meta?.title ?? activeMetaRef.current.title;
+              const subtitle =
+                meta?.title && meta.title !== activeMetaRef.current.title
+                  ? `Spotify · ${activeMetaRef.current.title}`
+                  : activeMetaRef.current.subtitle;
+              onPlaybackChangeRef.current({
+                isPlaying: playing,
+                title: songTitle,
+                subtitle,
+                artworkUrl: meta?.thumbnailUrl,
+                uri,
+                positionMs: pos,
+                durationMs: dur,
+              });
+            };
+
+            const cached = oEmbedCache.get(uri);
+            if (cached) {
+              emitPlayback(cached);
+            } else {
+              emitPlayback(null);
+              void fetchSpotifyOEmbed(uri).then((meta) => {
+                if (meta && !cancelled) emitPlayback(meta);
+              });
+            }
+          });
+        },
+      );
+    };
+
+    if (window.__spotifyIFrameApi) {
+      initController(window.__spotifyIFrameApi);
+    } else {
+      window.onSpotifyIframeApiReady = (api) => {
+        window.__spotifyIFrameApi = api;
+        initController(api);
+      };
+      if (!document.querySelector('script[src="https://open.spotify.com/embed/iframe-api/v1"]')) {
+        const script = document.createElement("script");
+        script.src = "https://open.spotify.com/embed/iframe-api/v1";
+        script.async = true;
+        document.body.appendChild(script);
+      }
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, controllerRef]);
+
+  // Clean up controller when closed (not when minimized, so playback continues!)
+  useEffect(() => {
+    if (!open && controllerRef.current) {
+      controllerRef.current.destroy?.();
+      controllerRef.current = null;
+      setEmbedReady(false);
+      setIsPlaying(false);
+      setPositionMs(0);
+      setDurationMs(0);
+    }
+  }, [open, controllerRef]);
+
+  const handleSelectPreset = (preset: SpotifyPreset) => {
+    setSelectedPreset(preset);
+    setInputError(null);
+    controllerRef.current?.loadUri(preset.uri);
+  };
+
+  const handleLoadCustom = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseSpotifyInput(customInput);
+    if (!parsed) {
+      setInputError("Paste a valid Spotify track, album, or playlist link/URI.");
+      return;
+    }
+    setInputError(null);
+    const kind = parsed.split(":")[1] ?? "track";
+    const nextPreset: SpotifyPreset = {
+      id: parsed,
+      title: `Custom Spotify ${kind.charAt(0).toUpperCase() + kind.slice(1)}`,
+      subtitle: "Spotify Embed · Loaded from link",
+      uri: parsed,
+    };
+    setSelectedPreset(nextPreset);
+    controllerRef.current?.loadUri(parsed);
+    setCustomInput("");
+    void fetchSpotifyOEmbed(parsed).then((meta) => {
+      if (!meta) return;
+      setSelectedPreset((prev) =>
+        prev.id === parsed ? { ...prev, title: meta.title, subtitle: "Spotify" } : prev,
+      );
+    });
+  };
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" && (e.nativeEvent.isComposing || e.keyCode === 229)) {
+      e.preventDefault();
+    }
+  };
+
+  const handleStartDrag = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest("button") || isMaximized || isNarrow) return;
+    onFocus();
+
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      baseX: offset.x,
+      baseY: offset.y,
+    };
+    setIsDragging(true);
+
+    const onMove = (ev: PointerEvent) => {
+      if (!dragRef.current) return;
+      setOffset({
+        x: dragRef.current.baseX + (ev.clientX - dragRef.current.startX),
+        y: dragRef.current.baseY + (ev.clientY - dragRef.current.startY),
+      });
+    };
+
+    const onUp = () => {
+      dragRef.current = null;
+      setIsDragging(false);
+      window.removeEventListener("pointermove", onMove);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp, { once: true });
+  };
+
+  if (!open) return null;
+
+  const activeX = isNarrow ? 0 : offset.x;
+  const activeY = isNarrow ? 0 : offset.y;
+
+  return (
+    <div
+      role="dialog"
+      aria-label="Spotify"
+      onPointerDown={onFocus}
+      style={{
+        translate: isMaximized
+          ? minimized
+            ? "0px calc(44dvh)"
+            : "0px 0px"
+          : minimized
+            ? "-50% calc(44dvh)"
+            : `calc(-50% + ${activeX}px) calc(-50% + ${activeY}px)`,
+        transform: minimized
+          ? "perspective(900px) rotateX(18deg) scaleX(0.06) scaleY(0.14)"
+          : undefined,
+      }}
+      className={`liquid-glass fixed flex origin-bottom flex-col overflow-hidden text-white shadow-[0_30px_80px_rgba(0,0,0,0.65)] ${
+        isDragging
+          ? "transition-none"
+          : "transition-[transform,translate,opacity] duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]"
+      } ${focused ? "z-30" : "z-20"} ${
+        isMaximized
+          ? "inset-3 bottom-20 top-10 rounded-[20px]"
+          : "left-1/2 top-1/2 max-h-[calc(100dvh-112px)] w-[min(700px,calc(100vw-24px))] rounded-[22px]"
+      } ${
+        minimized ? "pointer-events-none opacity-0" : "scale-100 opacity-100"
+      }`}
+    >
+      {/* Draggable Spotify Title Bar */}
+      <div
+        onPointerDown={handleStartDrag}
+        title="Drag window"
+        className="relative flex h-10 shrink-0 cursor-grab select-none items-center justify-between border-b border-white/12 bg-black/35 px-4 active:cursor-grabbing"
+      >
+        <div className="group flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Spotify"
+            className="grid h-3 w-3 cursor-pointer place-items-center rounded-full bg-[#ff5f57] text-[9px] font-bold text-transparent transition group-hover:text-black/70 focus-visible:text-black/70"
+          >
+            &times;
+          </button>
+          <button
+            type="button"
+            onClick={onMinimize}
+            aria-label="Minimize Spotify"
+            className="grid h-3 w-3 cursor-pointer place-items-center rounded-full bg-[#febc2e] text-[9px] font-bold text-transparent transition group-hover:text-black/70 focus-visible:text-black/70"
+          >
+            &minus;
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsMaximized((v) => !v);
+              setOffset({ x: 0, y: 0 });
+            }}
+            aria-label="Toggle full Spotify"
+            className="grid h-3 w-3 cursor-pointer place-items-center rounded-full bg-[#28c840] text-[9px] font-bold text-transparent transition group-hover:text-black/70 focus-visible:text-black/70"
+          >
+            +
+          </button>
+        </div>
+
+        <div className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 items-center gap-1.5 text-xs font-semibold tracking-wide text-white/90">
+          <span className="inline-block h-2 w-2 rounded-full bg-[#1DB954]" />
+          <span>Spotify</span>
+        </div>
+
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-white/60">
+          {isPlaying ? (
+            <span className="inline-flex items-center gap-1 text-[#1ed760]">
+              <Radio className="h-3 w-3 motion-safe:animate-pulse" aria-hidden="true" />
+              <span>Playing</span>
+            </span>
+          ) : (
+            <span>{embedReady ? "Ready" : "Loading…"}</span>
+          )}
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="macos-scroll flex flex-1 flex-col gap-3.5 overflow-y-auto bg-[#0b0e12]/80 p-4">
+        {/* Preset Stations + Quick Playback Status */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {SPOTIFY_PRESETS.map((preset) => {
+              const active = selectedPreset.id === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleSelectPreset(preset)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                    active
+                      ? "bg-[#1DB954] text-black font-semibold shadow-[0_4px_14px_rgba(29,185,84,0.35)]"
+                      : "bg-white/10 text-white/80 hover:bg-white/18 hover:text-white"
+                  }`}
+                >
+                  <Music2 className="h-3 w-3" aria-hidden="true" />
+                  <span>{preset.title}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {embedReady ? (
+            <button
+              type="button"
+              onClick={() => controllerRef.current?.togglePlay()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/12 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 active:scale-95"
+            >
+              {isPlaying ? (
+                <>
+                  <Pause className="h-3.5 w-3.5 text-[#1ed760]" aria-hidden="true" />
+                  <span>Pause</span>
+                </>
+              ) : (
+                <>
+                  <Play className="h-3.5 w-3.5 text-[#1ed760]" aria-hidden="true" />
+                  <span>Play</span>
+                </>
+              )}
+              {durationMs > 0 ? (
+                <span className="ml-1 text-[11px] font-normal text-white/55">
+                  {formatMs(positionMs)} / {formatMs(durationMs)}
+                </span>
+              ) : null}
+            </button>
+          ) : null}
+        </div>
+
+        {/* Custom Spotify Link / URI Loader */}
+        <form onSubmit={handleLoadCustom} className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-[220px] flex-1 items-center gap-2 rounded-full border border-white/14 bg-white/8 px-3 py-1.5 focus-within:border-white/35">
+            <Link2 className="h-3.5 w-3.5 shrink-0 text-white/55" aria-hidden="true" />
+            <label htmlFor="spotify-uri-input" className="sr-only">
+              Paste Spotify track, album, or playlist URL
+            </label>
+            <input
+              id="spotify-uri-input"
+              type="text"
+              value={customInput}
+              onChange={(e) => {
+                setCustomInput(e.target.value);
+                if (inputError) setInputError(null);
+              }}
+              onKeyDown={handleInputKeyDown}
+              placeholder="Paste any Spotify track or playlist link..."
+              className="min-w-0 flex-1 bg-transparent text-xs text-white placeholder:text-white/45 focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            className="cursor-pointer rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-black transition hover:bg-white/90 active:scale-95"
+          >
+            Load
+          </button>
+        </form>
+        {inputError ? (
+          <p className="text-[11px] text-rose-300">{inputError}</p>
+        ) : null}
+
+        {/* Official Spotify IFrame Embed Container */}
+        <div className="relative min-h-[352px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#121212]">
+          {!embedReady ? (
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-xs text-white/55">
+              <Disc3 className="h-6 w-6 motion-safe:animate-spin text-[#1DB954]" />
+              <span>Connecting to Spotify player…</span>
+            </div>
+          ) : null}
+          <div ref={mountRef} className="h-[352px] w-full" />
+        </div>
+
+        <p className="text-[11px] leading-relaxed text-white/50">
+          Logged-out visitors hear 30-second previews directly in the player. Visitors signed into Spotify in their browser get full-length playback, synced live with the Dynamic Island.
+        </p>
+      </div>
+    </div>
+  );
+}

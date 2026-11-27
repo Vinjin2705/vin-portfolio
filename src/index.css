@@ -1,0 +1,236 @@
+@import "tailwindcss";
+
+:root {
+  --glass-blur: 28px;
+  --glass-sat: 175%;
+  --glass-fill: rgba(20, 24, 34, 0.34);
+  --glass-sidebar-fill: rgba(12, 15, 24, 0.42);
+  --glass-rim-a: 0.48;
+  --glass-rim-b: 0.16;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html, body, #root {
+  background: #050507;
+  color: #f5f5f7;
+  color-scheme: dark;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+}
+
+::selection {
+  background: rgba(245, 158, 66, 0.35);
+  color: #ffffff;
+}
+
+:where(a, button, input, [tabindex]):focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.capybara-logo {
+  filter:
+    drop-shadow(0 0 12px rgba(255, 255, 255, 0.45))
+    drop-shadow(0 0 32px rgba(185, 171, 255, 0.35));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .capybara-logo {
+    animation: capy-glow 1.6s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes capy-glow {
+  0% {
+    filter:
+      drop-shadow(0 0 10px rgba(255, 255, 255, 0.38))
+      drop-shadow(0 0 24px rgba(185, 171, 255, 0.25));
+  }
+  100% {
+    filter:
+      drop-shadow(0 0 18px rgba(255, 255, 255, 0.72))
+      drop-shadow(0 0 44px rgba(185, 171, 255, 0.55));
+  }
+}
+
+/* macOS Golden Gate Liquid Glass specular hairline rim (in @layer components so `fixed`/`absolute` utilities win) */
+@layer components {
+  .liquid-glass {
+    position: relative;
+    background: var(--glass-fill);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
+    box-shadow:
+      0 24px 60px rgba(0, 0, 0, 0.42),
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.24),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .liquid-glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.25px;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, var(--glass-rim-a)) 0%,
+      rgba(255, 255, 255, var(--glass-rim-b)) 22%,
+      rgba(255, 255, 255, 0.03) 50%,
+      rgba(255, 255, 255, var(--glass-rim-b)) 82%,
+      rgba(255, 255, 255, 0.34) 100%
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+
+  .liquid-glass--pill {
+    position: relative;
+    background: rgba(255, 255, 255, 0.08);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    backdrop-filter: blur(12px) saturate(160%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+
+  .liquid-glass--pill::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.42) 0%,
+      rgba(255, 255, 255, 0.06) 50%,
+      rgba(255, 255, 255, 0.28) 100%
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+
+  .dock {
+    position: relative;
+    background: rgba(18, 22, 34, 0.42);
+    -webkit-backdrop-filter: blur(28px) saturate(190%);
+    backdrop-filter: blur(28px) saturate(190%);
+    box-shadow:
+      0 18px 44px rgba(0, 0, 0, 0.48),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  }
+
+  .dock::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.25px;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.52) 0%,
+      rgba(255, 255, 255, 0.14) 30%,
+      rgba(255, 255, 255, 0.04) 60%,
+      rgba(255, 255, 255, 0.34) 100%
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+}
+
+/* High-contrast light frosted glass adaptation when Appearance = Light */
+[data-theme="light"] [aria-label="Vin Portfolio"] {
+  color: #14171f;
+}
+[data-theme="light"] [aria-label="Vin Portfolio"] .text-white,
+[data-theme="light"] [aria-label="Vin Portfolio"] .text-white\/95,
+[data-theme="light"] [aria-label="Vin Portfolio"] .text-white\/90 {
+  color: #14171f;
+}
+[data-theme="light"] [aria-label="Vin Portfolio"] .text-white\/75,
+[data-theme="light"] [aria-label="Vin Portfolio"] .text-white\/70,
+[data-theme="light"] [aria-label="Vin Portfolio"] .text-white\/80 {
+  color: rgba(20, 23, 31, 0.72);
+}
+[data-theme="light"] [aria-label="Vin Portfolio"] .text-white\/55,
+[data-theme="light"] [aria-label="Vin Portfolio"] .text-white\/50,
+[data-theme="light"] [aria-label="Vin Portfolio"] .text-white\/45,
+[data-theme="light"] [aria-label="Vin Portfolio"] .text-white\/40 {
+  color: rgba(20, 23, 31, 0.54);
+}
+[data-theme="light"] [aria-label="Vin Portfolio"] .border-white\/12,
+[data-theme="light"] [aria-label="Vin Portfolio"] .border-white\/10 {
+  border-color: rgba(20, 23, 31, 0.12);
+}
+[data-theme="light"] [aria-label="Vin Portfolio"] .bg-white\/5,
+[data-theme="light"] [aria-label="Vin Portfolio"] .bg-white\/\[0\.06\] {
+  background-color: rgba(255, 255, 255, 0.52);
+}
+[data-theme="light"] [aria-label="Vin Portfolio"] .text-amber-300 {
+  color: #c25e00;
+}
+
+/* macOS-style thin overlay pill scrollbars (no Windows track/arrows, WCAG 3:1 thumb) */
+.macos-scroll {
+  --scrollbar-thumb: rgba(255, 255, 255, 0.56);
+  --scrollbar-track: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-gutter: stable;
+}
+
+[data-theme="light"] .macos-scroll {
+  --scrollbar-thumb: rgba(20, 23, 31, 0.56);
+  --scrollbar-track: transparent;
+}
+
+@media (prefers-contrast: more) {
+  .macos-scroll {
+    --scrollbar-thumb: #ffffff;
+    --scrollbar-track: #000000;
+  }
+
+  [data-theme="light"] .macos-scroll {
+    --scrollbar-thumb: #000000;
+    --scrollbar-track: #ffffff;
+  }
+}
+
+@supports not (scrollbar-color: auto) {
+  .macos-scroll {
+    scrollbar-width: auto;
+  }
+
+  .macos-scroll::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  .macos-scroll::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  .macos-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+}
