@@ -31,6 +31,40 @@ interface SpotifyOEmbedMeta {
 
 const oEmbedCache = new Map<string, SpotifyOEmbedMeta>();
 
+const playlistTracksCache = new Map<string, string[]>([
+  [
+    "spotify:playlist:6Cu95CAAPplxVPihSQPm4Q",
+    [
+      "spotify:track:6mapJIPnQ23RTAevUoE0DL",
+      "spotify:track:31tf1qEai5o5f4r66Kd0pU",
+      "spotify:track:4wH4dJgrsxONID6KS2tDQM",
+      "spotify:track:2gam98EZKrF9XuOkU13ApN",
+      "spotify:track:7cNz65PfCatRXoX7QtqM2A",
+      "spotify:track:7lQ8MOhq6IN2w8EYcFNSUk",
+      "spotify:track:1t47MgaiRLMnwIbp2rdsGn",
+      "spotify:track:1f3yAtsJtY87CTmM8RLnxf",
+      "spotify:track:2vXKRlJBXyOcvZYTdNeckS",
+      "spotify:track:2Rb6nYmuLEblpq4KIAjngL",
+    ],
+  ],
+]);
+
+async function fetchPlaylistTracks(uri: string): Promise<string[]> {
+  const cached = playlistTracksCache.get(uri);
+  if (cached && cached.length > 0) return cached;
+  if (!/^spotify:(playlist|album):[a-zA-Z0-9]+$/.test(uri)) return [];
+  try {
+    const res = await fetch(`/api/playlist-tracks?uri=${encodeURIComponent(uri)}`);
+    if (!res.ok) return [];
+    const data = (await res.json()) as { tracks?: string[] };
+    const tracks = Array.isArray(data.tracks) ? data.tracks : [];
+    if (tracks.length > 0) playlistTracksCache.set(uri, tracks);
+    return tracks;
+  } catch {
+    return [];
+  }
+}
+
 function spotifyUriToOpenUrl(uri: string): string | null {
   const match = uri.match(/^spotify:(track|album|playlist|episode|show):([a-zA-Z0-9]+)$/);
   if (!match) return null;
@@ -200,6 +234,10 @@ export function SpotifyWindow({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const activeSearchTrackRef = useRef<SearchTrackResult | null>(null);
   activeSearchTrackRef.current = activeSearchTrack;
+  const playingUriRef = useRef<string>("");
+  const playlistTracksRef = useRef<string[]>(
+    playlistTracksCache.get(SPOTIFY_PRESETS[0].uri) ?? [],
+  );
 
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -271,6 +309,7 @@ export function SpotifyWindow({
             const pos = e.data.position ?? 0;
             const dur = e.data.duration ?? 0;
             const uri = e.data.playingURI ?? activeMetaRef.current.uri;
+            playingUriRef.current = uri;
             setIsPlaying(playing);
             setPositionMs(pos);
             setDurationMs(dur);
@@ -382,13 +421,34 @@ export function SpotifyWindow({
     });
   };
 
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    void fetchPlaylistTracks(selectedPreset.uri).then((tracks) => {
+      if (active && tracks.length > 0) {
+        playlistTracksRef.current = tracks;
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [open, selectedPreset.uri]);
+
   const stepPresetRef = useRef<(delta: -1 | 1) => void>(() => {});
   stepPresetRef.current = (delta: -1 | 1) => {
-    const idx = SPOTIFY_PRESETS.findIndex((p) => p.id === selectedPreset.id);
-    const base = idx >= 0 ? idx : 0;
-    const next = SPOTIFY_PRESETS[(base + delta + SPOTIFY_PRESETS.length) % SPOTIFY_PRESETS.length];
-    handleSelectPreset(next);
-    window.setTimeout(() => controllerRef.current?.play(), 350);
+    const tracks = playlistTracksRef.current;
+    if (tracks.length > 0) {
+      const idx = tracks.indexOf(playingUriRef.current);
+      const base = idx >= 0 ? idx : 0;
+      const nextTrack = tracks[(base + delta + tracks.length) % tracks.length];
+      playingUriRef.current = nextTrack;
+      controllerRef.current?.loadUri(nextTrack);
+      window.setTimeout(() => controllerRef.current?.play(), 280);
+      return;
+    }
+    if (delta < 0) {
+      controllerRef.current?.seek?.(0);
+    }
   };
 
   const stepSearchTrackRef = useRef<(delta: -1 | 1) => void>(() => {});
