@@ -32,7 +32,9 @@ export interface DynamicIslandPayload {
   onAction?: () => void;
   isPlaying?: boolean;
   onTogglePlay?: () => void;
-  onSeekBy?: (deltaSec: number) => void;
+  onPrevTrack?: () => void;
+  onNextTrack?: () => void;
+  onSeekTo?: (targetSec: number) => void;
   onOpenMedia?: () => void;
   /** Auto-collapse delay in ms. Defaults to 3500ms for `success`, disabled for `idle`/`loading`/`project`/`contact`. */
   autoCollapseMs?: number;

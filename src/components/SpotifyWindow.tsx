@@ -10,7 +10,9 @@ export interface SpotifyPlaybackInfo {
   positionMs: number;
   durationMs: number;
   onTogglePlay?: () => void;
-  onSeekBy?: (deltaSec: number) => void;
+  onPrevTrack?: () => void;
+  onNextTrack?: () => void;
+  onSeekTo?: (targetSec: number) => void;
 }
 
 interface SearchTrackResult {
@@ -289,9 +291,11 @@ export function SpotifyWindow({
                 positionMs: pos,
                 durationMs: dur,
                 onTogglePlay: () => controllerRef.current?.togglePlay(),
-                onSeekBy: (deltaSec: number) => {
-                  const targetSec = Math.max(0, Math.floor(pos / 1000) + deltaSec);
-                  controllerRef.current?.seek?.(targetSec);
+                onPrevTrack: () => stepPresetRef.current(-1),
+                onNextTrack: () => stepPresetRef.current(1),
+                onSeekTo: (targetSec: number) => {
+                  const maxSec = dur > 0 ? Math.floor(dur / 1000) : targetSec;
+                  controllerRef.current?.seek?.(Math.min(maxSec, Math.max(0, targetSec)));
                 },
               });
             };
@@ -367,13 +371,33 @@ export function SpotifyWindow({
           audio.pause();
         }
       },
-      onSeekBy: (deltaSec: number) => {
+      onPrevTrack: () => stepSearchTrackRef.current(-1),
+      onNextTrack: () => stepSearchTrackRef.current(1),
+      onSeekTo: (targetSec: number) => {
         const audio = audioRef.current;
         if (!audio) return;
         const dur = Number.isFinite(audio.duration) ? audio.duration : 30;
-        audio.currentTime = Math.min(dur, Math.max(0, audio.currentTime + deltaSec));
+        audio.currentTime = Math.min(dur, Math.max(0, targetSec));
       },
     });
+  };
+
+  const stepPresetRef = useRef<(delta: -1 | 1) => void>(() => {});
+  stepPresetRef.current = (delta: -1 | 1) => {
+    const idx = SPOTIFY_PRESETS.findIndex((p) => p.id === selectedPreset.id);
+    const base = idx >= 0 ? idx : 0;
+    const next = SPOTIFY_PRESETS[(base + delta + SPOTIFY_PRESETS.length) % SPOTIFY_PRESETS.length];
+    handleSelectPreset(next);
+    window.setTimeout(() => controllerRef.current?.play(), 350);
+  };
+
+  const stepSearchTrackRef = useRef<(delta: -1 | 1) => void>(() => {});
+  stepSearchTrackRef.current = (delta: -1 | 1) => {
+    if (searchResults.length === 0) return;
+    const idx = searchResults.findIndex((t) => t.trackId === activeSearchTrack?.trackId);
+    const base = idx >= 0 ? idx : 0;
+    const next = searchResults[(base + delta + searchResults.length) % searchResults.length];
+    playSearchTrack(next);
   };
 
   const playSearchTrack = (track: SearchTrackResult) => {

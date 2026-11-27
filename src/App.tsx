@@ -1528,12 +1528,9 @@ export default function App() {
               isPlaying: info.isPlaying,
               onTogglePlay:
                 info.onTogglePlay ?? (() => spotifyControllerRef.current?.togglePlay()),
-              onSeekBy:
-                info.onSeekBy ??
-                ((deltaSec: number) => {
-                  const targetSec = Math.max(0, Math.floor(info.positionMs / 1000) + deltaSec);
-                  spotifyControllerRef.current?.seek?.(targetSec);
-                }),
+              onPrevTrack: info.onPrevTrack,
+              onNextTrack: info.onNextTrack,
+              onSeekTo: info.onSeekTo,
               onOpenMedia: () => {
                 setSpotifyOpen(true);
                 setSpotifyMinimized(false);

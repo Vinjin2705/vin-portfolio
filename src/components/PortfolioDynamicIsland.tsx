@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Copy,
   Disc3,
-  FastForward,
   FileText,
   Github,
   Linkedin,
@@ -16,8 +15,9 @@ import {
   Pause,
   Play,
   Radio,
-  Rewind,
   RotateCcw,
+  SkipBack,
+  SkipForward,
   Sparkles,
   Sun,
   Timer,
@@ -47,8 +47,10 @@ export function PortfolioDynamicIsland({
   const [timerSec, setTimerSec] = useState(0);
   const [timerRunning, setTimerRunning] = useState(false);
   const [manilaTime, setManilaTime] = useState("");
+  const [scrubPct, setScrubPct] = useState<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const scrubberRef = useRef<HTMLDivElement | null>(null);
 
   const activeView = state === "idle" ? null : state;
 
@@ -571,23 +573,86 @@ export function PortfolioDynamicIsland({
                 </div>
               </div>
 
-              {/* Middle Row: Elapsed + Progress Bar + Remaining */}
+              {/* Middle Row: Clickable & Draggable Progress Scrubber */}
               {(() => {
-                const pos = payload.positionMs ?? 0;
                 const dur = payload.durationMs ?? 0;
+                const rawPos = payload.positionMs ?? 0;
+                const livePct = dur > 0 ? Math.min(100, Math.max(0, (rawPos / dur) * 100)) : 0;
+                const pct = scrubPct ?? livePct;
+                const pos = scrubPct !== null ? Math.round((scrubPct / 100) * dur) : rawPos;
                 const rem = Math.max(0, dur - pos);
                 const fmt = (ms: number) => {
                   const s = Math.floor(ms / 1000);
                   return `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, "0")}`;
                 };
-                const pct = dur > 0 ? Math.min(100, Math.max(0, (pos / dur) * 100)) : 0;
+
+                const computeRatio = (clientX: number) => {
+                  const el = scrubberRef.current;
+                  if (!el) return 0;
+                  const rect = el.getBoundingClientRect();
+                  if (rect.width <= 0) return 0;
+                  return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+                };
+
+                const handleScrubStart = (e: React.PointerEvent<HTMLDivElement>) => {
+                  if (dur <= 0 || !payload.onSeekTo) return;
+                  e.preventDefault();
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  setScrubPct(computeRatio(e.clientX) * 100);
+                };
+
+                const handleScrubMove = (e: React.PointerEvent<HTMLDivElement>) => {
+                  if (scrubPct === null) return;
+                  setScrubPct(computeRatio(e.clientX) * 100);
+                };
+
+                const handleScrubEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+                  if (scrubPct === null) return;
+                  const ratio = computeRatio(e.clientX);
+                  setScrubPct(null);
+                  payload.onSeekTo?.(Math.floor((ratio * dur) / 1000));
+                };
+
                 return (
                   <div className="flex items-center gap-2.5 text-[11px] font-medium tabular-nums text-white/45">
                     <span className="w-8 text-left">{fmt(pos)}</span>
-                    <div className="h-[5px] flex-1 overflow-hidden rounded-full bg-white/20">
-                      <div
-                        className="h-full rounded-full bg-white/75 transition-[width] duration-300"
-                        style={{ width: `${pct}%` }}
+                    <div
+                      ref={scrubberRef}
+                      role="slider"
+                      tabIndex={0}
+                      aria-label="Song progress"
+                      aria-valuemin={0}
+                      aria-valuemax={Math.floor(dur / 1000)}
+                      aria-valuenow={Math.floor(pos / 1000)}
+                      onPointerDown={handleScrubStart}
+                      onPointerMove={handleScrubMove}
+                      onPointerUp={handleScrubEnd}
+                      onPointerCancel={() => setScrubPct(null)}
+                      onKeyDown={(e) => {
+                        if (dur <= 0 || !payload.onSeekTo) return;
+                        const curSec = Math.floor(rawPos / 1000);
+                        if (e.key === "ArrowRight") {
+                          e.preventDefault();
+                          payload.onSeekTo(Math.min(Math.floor(dur / 1000), curSec + 5));
+                        } else if (e.key === "ArrowLeft") {
+                          e.preventDefault();
+                          payload.onSeekTo(Math.max(0, curSec - 5));
+                        }
+                      }}
+                      className="group relative flex h-4 flex-1 cursor-pointer touch-none items-center"
+                    >
+                      <div className="h-[5px] w-full overflow-hidden rounded-full bg-white/20">
+                        <div
+                          className="h-full rounded-full bg-white/80 transition-[width] duration-75"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <span
+                        aria-hidden="true"
+                        style={{ left: `${pct}%` }}
+                        className={`pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.6)] transition-transform ${
+                          scrubPct !== null ? "scale-110" : "scale-75 group-hover:scale-100"
+                        }`}
                       />
                     </div>
                     <span className="w-9 text-right">{dur > 0 ? `-${fmt(rem)}` : "-0:00"}</span>
@@ -595,15 +660,15 @@ export function PortfolioDynamicIsland({
                 );
               })()}
 
-              {/* Bottom Row: Rewind, Play/Pause, Forward + Open Spotify */}
+              {/* Bottom Row: Previous Track, Play/Pause, Next Track + Open Spotify */}
               <div className="relative flex items-center justify-center gap-7 pt-0.5">
                 <button
                   type="button"
-                  onClick={() => payload.onSeekBy?.(-10)}
-                  aria-label="Rewind 10 seconds"
+                  onClick={() => payload.onPrevTrack?.()}
+                  aria-label="Previous song"
                   className="cursor-pointer p-1 text-white transition hover:opacity-75 active:scale-90"
                 >
-                  <Rewind className="h-6 w-6 fill-current" aria-hidden="true" />
+                  <SkipBack className="h-6 w-6 fill-current" aria-hidden="true" />
                 </button>
 
                 <button
@@ -621,11 +686,11 @@ export function PortfolioDynamicIsland({
 
                 <button
                   type="button"
-                  onClick={() => payload.onSeekBy?.(10)}
-                  aria-label="Forward 10 seconds"
+                  onClick={() => payload.onNextTrack?.()}
+                  aria-label="Next song"
                   className="cursor-pointer p-1 text-white transition hover:opacity-75 active:scale-90"
                 >
-                  <FastForward className="h-6 w-6 fill-current" aria-hidden="true" />
+                  <SkipForward className="h-6 w-6 fill-current" aria-hidden="true" />
                 </button>
 
                 {payload.onOpenMedia ? (
